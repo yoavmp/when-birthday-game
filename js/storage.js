@@ -25,7 +25,23 @@ function defaultCampusWorldAnchor() {
 // answers on the world map instead of the custom campus map.
 const CAMPUS_WORLD_FALLBACK_PENALTY = 10;
 
-function defaultScoring() {
+// Default zero-point thresholds for the two date-scoring modes: half of the
+// allowed year span, so a guess exactly at the midpoint of the error range
+// (half the span, in either direction) scores 0 date points. For the
+// default 2014-2026 range (a 12-year span) that's 6 years / 72 months.
+// Kept as plain functions (not baked into defaultScoring()'s return value)
+// so the Organizer Editor's "Apply default for current year range" action
+// can recompute them on demand for a game's *current* yearRange without
+// needing to reconstruct a whole scoring object.
+function defaultYearMaxErrorYears(yearRange) {
+  return Math.round((yearRange.max - yearRange.min) / 2);
+}
+function defaultDateMaxErrorMonths(yearRange) {
+  return (yearRange.max - yearRange.min) * 12 / 2;
+}
+
+function defaultScoring(yearRange) {
+  const range = yearRange || DEFAULT_YEAR_RANGE;
   return {
     // World rounds (and the world-map fallback for campus rounds):
     // location error measured in kilometers (great-circle).
@@ -46,16 +62,13 @@ function defaultScoring() {
     // null to keep campus distances unitless only.
     campusRealWorldDiagonalMeters: 1200,
     // Year-only date mode (game.dateMode === 'year', used by older game
-    // files -- see below): year error measured in years. 12 years matches
-    // the game's default scoring request: 100 points at zero error,
-    // falling linearly to 0 points at a 12-year error.
-    yearMaxErrorYears: 12,
+    // files -- see below): year error measured in years. Defaults to half
+    // of the allowed year range (see defaultYearMaxErrorYears above).
+    yearMaxErrorYears: defaultYearMaxErrorYears(range),
     // Month+year date mode (game.dateMode === 'month'): error measured in
-    // calendar months. 155 is the full span of the default allowed range
-    // (January 2014 through December 2026 inclusive is 155 months from end
-    // to end), so by default a guess at the opposite end of the allowed
-    // range scores 0 date points.
-    dateMaxErrorMonths: 155,
+    // calendar months. Defaults to half of the allowed year range, in
+    // months (see defaultDateMaxErrorMonths above).
+    dateMaxErrorMonths: defaultDateMaxErrorMonths(range),
   };
 }
 
@@ -94,7 +107,7 @@ function createEmptyGame() {
     // New games default to month+year dates. Older imported files without
     // this field default to 'year' instead -- see validateImportedGame.
     dateMode: DATE_MODE_MONTH_YEAR,
-    scoring: defaultScoring(),
+    scoring: defaultScoring(DEFAULT_YEAR_RANGE),
     campusMap: null,
     campusWorldAnchor: defaultCampusWorldAnchor(),
     rounds: [],
@@ -202,11 +215,17 @@ function validateImportedGame(obj) {
       throw new Error(`Round ${i + 1} has an unknown map type "${r.mapType}".`);
     }
   });
-  if (!obj.scoring) obj.scoring = defaultScoring();
-  // Older exported files predate the month+year date scoring -- give them
-  // the default threshold so it's available if the game is later converted.
-  if (typeof obj.scoring.dateMaxErrorMonths !== 'number') obj.scoring.dateMaxErrorMonths = 155;
   if (!obj.yearRange) obj.yearRange = { min: DEFAULT_YEAR_RANGE.min, max: DEFAULT_YEAR_RANGE.max };
+  if (!obj.scoring) obj.scoring = defaultScoring(obj.yearRange);
+  // Older exported files predate the month+year date scoring, or predate
+  // this threshold's existence entirely -- give them the calculated
+  // default *for this file's own year range* so it's available/sane if the
+  // game is later converted, without touching a threshold that's already
+  // explicitly set (even to an old default value) -- see "Apply default
+  // for current year range" in the Organizer Editor for the explicit,
+  // organizer-triggered way to update an existing value instead.
+  if (typeof obj.scoring.dateMaxErrorMonths !== 'number') obj.scoring.dateMaxErrorMonths = defaultDateMaxErrorMonths(obj.yearRange);
+  if (typeof obj.scoring.yearMaxErrorYears !== 'number') obj.scoring.yearMaxErrorYears = defaultYearMaxErrorYears(obj.yearRange);
   // Older exported files predate month+year dates entirely (no dateMode
   // field at all) -- default THOSE to 'year' so they keep behaving exactly
   // as they always have (year-only, no month required) unless the
@@ -236,6 +255,17 @@ function validateImportedGame(obj) {
     if (typeof r.month !== 'number' || r.month < 1 || r.month > 12) r.month = null;
   });
   return obj;
+}
+
+/** Explicit, organizer-triggered action (the Organizer Editor's "Apply
+ *  default for current year range" button): recompute both time-scoring
+ *  thresholds from the game's *current* yearRange and overwrite whatever
+ *  is there now, including a deliberately customized value. Only ever
+ *  called in direct response to that button, never automatically on
+ *  import/load -- see validateImportedGame's comment above. */
+function applyDefaultTimeScoringThresholds(game) {
+  game.scoring.yearMaxErrorYears = defaultYearMaxErrorYears(game.yearRange);
+  game.scoring.dateMaxErrorMonths = defaultDateMaxErrorMonths(game.yearRange);
 }
 
 function cloneGame(game) {

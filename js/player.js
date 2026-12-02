@@ -79,6 +79,8 @@ const el = {
   statYearErrLabel: $('#statYearErrLabel'),
   statDist: $('#statDist'),
   statDistLabel: $('#statDist').closest('.stat-box').querySelector('.l'),
+  statLocScore: $('#statLocScore'),
+  statTimeScore: $('#statTimeScore'),
   statPoints: $('#statPoints'),
   revealCaption: $('#revealCaption'),
   nextRoundBtn: $('#nextRoundBtn'),
@@ -287,6 +289,8 @@ function loadRound(i) {
   el.statYear.textContent = '';
   el.statYearErr.textContent = '';
   el.statDist.textContent = '';
+  el.statLocScore.textContent = '';
+  el.statTimeScore.textContent = '';
   el.statPoints.textContent = '';
   el.revealCaption.textContent = '';
   el.statGuessDateBox.classList.add('hidden');
@@ -532,7 +536,16 @@ el.guessBtn.addEventListener('click', () => {
     el.statYearErr.textContent = dateResult.yearError + (dateResult.yearError === 1 ? ' yr' : ' yrs');
   }
 
+  // Location score is always shown out of 100 -- the world-map fallback's
+  // 10-point penalty is already baked into locResult.locationScore (see
+  // scoreCampusRoundWorldFallback in scoring.js), so a perfect fallback
+  // guess reads "90 / 100" here rather than getting a different
+  // denominator or having the penalty subtracted again. revealPenaltyNote
+  // (below) explains the 90/100 ceiling; roundMaxPoints (190 for a
+  // fallback round) only affects the combined Round total, not this box.
   el.statDist.textContent = formatDistanceStat(usedMode, locResult);
+  el.statLocScore.textContent = locResult.locationScore + ' / 100';
+  el.statTimeScore.textContent = datePoints + ' / 100';
   el.statPoints.textContent = roundPoints + ' / ' + roundMaxPoints;
   el.revealPenaltyNote.classList.toggle('hidden', !usedFallback);
   if (round.caption && round.caption.trim()) {
@@ -546,6 +559,8 @@ el.guessBtn.addEventListener('click', () => {
     placeName: round.placeName && round.placeName.trim() ? round.placeName : `Round ${roundIndex + 1}`,
     guessDateLabel,
     actualDateLabel,
+    locationScore: locResult.locationScore,
+    timeScore: datePoints,
     points: roundPoints,
     maxPoints: roundMaxPoints,
     usedFallback,
@@ -573,7 +588,9 @@ function showFinalScreen() {
       <td>${r.idx + 1}</td>
       <td>${escapeHtml(r.placeName)}</td>
       <td>${escapeHtml(r.guessDateLabel)} / ${escapeHtml(r.actualDateLabel)}</td>
-      <td>${r.points} / ${r.maxPoints}${r.usedFallback ? ' 🌍' : ''}</td>
+      <td>${r.locationScore} / 100${r.usedFallback ? ' 🌍' : ''}</td>
+      <td>${r.timeScore} / 100</td>
+      <td>${r.points} / ${r.maxPoints}</td>
     </tr>`).join('');
 }
 

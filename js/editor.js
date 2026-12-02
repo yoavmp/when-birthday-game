@@ -17,6 +17,8 @@ const el = {
   dateModeBadge: $('#dateModeBadge'),
   dateModeHint: $('#dateModeHint'),
   convertToMonthModeBtn: $('#convertToMonthModeBtn'),
+  scoringDefaultHint: $('#scoringDefaultHint'),
+  applyDefaultThresholdsBtn: $('#applyDefaultThresholdsBtn'),
   worldMaxErrorKm: $('#worldMaxErrorKm'),
   worldMaxErrorKmVal: $('#worldMaxErrorKmVal'),
   campusMaxErrorFraction: $('#campusMaxErrorFraction'),
@@ -99,17 +101,54 @@ function renderSettingsForm() {
   el.campusMaxErrorFraction.value = Math.round(game.scoring.campusMaxErrorFraction * 100);
   el.campusMaxErrorFractionVal.textContent = Math.round(game.scoring.campusMaxErrorFraction * 100) + '%';
   el.campusRealDiag.value = game.scoring.campusRealWorldDiagonalMeters || '';
+
+  // The date-error slider's max has to stretch to cover whatever the
+  // current year range's full span is (so an organizer can still dial the
+  // threshold all the way up to "opposite end of the range"), as well as
+  // the active value itself in case it's already set higher than that
+  // (e.g. a deliberately customized older game file).
+  const fullSpanMonths = (game.yearRange.max - game.yearRange.min) * 12 + 11;
+  el.dateMaxErrorMonths.max = Math.max(155, fullSpanMonths, game.scoring.dateMaxErrorMonths);
+  el.yearMaxErrorYears.max = Math.max(100, game.yearRange.max - game.yearRange.min, game.scoring.yearMaxErrorYears);
+
   el.yearMaxErrorYears.value = game.scoring.yearMaxErrorYears;
   el.yearMaxErrorYearsVal.textContent = game.scoring.yearMaxErrorYears + ' yrs';
   el.dateMaxErrorMonths.value = game.scoring.dateMaxErrorMonths;
   el.dateMaxErrorMonthsVal.textContent = game.scoring.dateMaxErrorMonths + ' mo';
+  renderScoringDefaultHint();
   renderCampusMapInfo();
+}
+
+/** Shows the calculated default threshold for the game's *current* year
+ *  range next to the "Apply default for current year range" button, so
+ *  the organizer can see at a glance whether their active threshold
+ *  (shown on the sliders above) still matches it or has been customized. */
+function renderScoringDefaultHint() {
+  const defYears = defaultYearMaxErrorYears(game.yearRange);
+  const defMonths = defaultDateMaxErrorMonths(game.yearRange);
+  el.scoringDefaultHint.textContent =
+    `Calculated default for ${game.yearRange.min}-${game.yearRange.max}: ${defYears} yrs (year-only mode) / ${defMonths} mo (month+year mode).`;
 }
 
 el.gameTitle.addEventListener('input', () => { game.title = el.gameTitle.value; markDirty(); });
 el.gameMessage.addEventListener('input', () => { game.message = el.gameMessage.value; markDirty(); });
-el.yearMin.addEventListener('change', () => { game.yearRange.min = parseInt(el.yearMin.value, 10) || 1900; markDirty(); renderIssuesAndCounts(); });
-el.yearMax.addEventListener('change', () => { game.yearRange.max = parseInt(el.yearMax.value, 10) || new Date().getFullYear(); markDirty(); renderIssuesAndCounts(); });
+el.yearMin.addEventListener('change', () => { game.yearRange.min = parseInt(el.yearMin.value, 10) || 1900; markDirty(); renderIssuesAndCounts(); renderScoringDefaultHint(); });
+el.yearMax.addEventListener('change', () => { game.yearRange.max = parseInt(el.yearMax.value, 10) || new Date().getFullYear(); markDirty(); renderIssuesAndCounts(); renderScoringDefaultHint(); });
+
+el.applyDefaultThresholdsBtn.addEventListener('click', () => {
+  const defYears = defaultYearMaxErrorYears(game.yearRange);
+  const defMonths = defaultDateMaxErrorMonths(game.yearRange);
+  const ok = confirm(
+    `Apply the calculated default time-scoring threshold for the current year range ` +
+    `(${game.yearRange.min}-${game.yearRange.max})?\n\n` +
+    `Year-only mode: ${defYears} years\nMonth+Year mode: ${defMonths} months\n\n` +
+    `This overwrites both threshold values below, including any you've customized. Continue?`
+  );
+  if (!ok) return;
+  applyDefaultTimeScoringThresholds(game);
+  markDirty();
+  renderSettingsForm();
+});
 
 el.convertToMonthModeBtn.addEventListener('click', () => {
   if (game.dateMode === DATE_MODE_MONTH_YEAR) return;

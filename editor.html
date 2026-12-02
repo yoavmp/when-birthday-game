@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Organizer Editor -- When? Birthday Edition</title>
 <link rel="stylesheet" href="js/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css?v=20261202b">
+<link rel="stylesheet" href="css/styles.css?v=20261202c">
 <style>
   .hidden { display: none !important; }
   .editor-grid { display: grid; grid-template-columns: 380px 1fr; gap: 1.4em; align-items: start; }
@@ -79,6 +79,13 @@
         <div class="card section-card">
           <h2>Scoring Settings</h2>
           <div class="field">
+            <div class="inline-row" style="justify-content:space-between;">
+              <span class="hint" id="scoringDefaultHint" style="flex:1;"></span>
+              <button class="btn btn-sm btn-outline" id="applyDefaultThresholdsBtn">Apply default for current year range</button>
+            </div>
+            <div class="hint">This recalculates the time-scoring threshold(s) below from the earliest/latest allowed year above and overwrites the current value(s) -- it won't run on its own, so a threshold you've deliberately customized is never silently changed.</div>
+          </div>
+          <div class="field">
             <label>World rounds: distance for 0 points</label>
             <div class="range-row">
               <input type="range" id="worldMaxErrorKm" min="50" max="10000" step="50">
@@ -105,7 +112,7 @@
               <input type="range" id="yearMaxErrorYears" min="1" max="100" step="1">
               <span class="val" id="yearMaxErrorYearsVal"></span>
             </div>
-            <div class="hint">A guess this many years off (or more) scores 0 date points.</div>
+            <div class="hint">A guess this many years off (or more) scores 0 date points. The default is half the allowed year span above.</div>
           </div>
           <div class="field" id="dateScoringField">
             <label>Date error for 0 points (months)</label>
@@ -113,7 +120,7 @@
               <input type="range" id="dateMaxErrorMonths" min="1" max="155" step="1">
               <span class="val" id="dateMaxErrorMonthsVal"></span>
             </div>
-            <div class="hint">A guess this many calendar months off (or more) scores 0 date points. The default (155) is the full span of the allowed date range, so only a guess at the opposite end scores 0.</div>
+            <div class="hint">A guess this many calendar months off (or more) scores 0 date points. The default is half the allowed year span above, in months (e.g. 72 months for the default 2014-2026 range).</div>
           </div>
         </div>
 
@@ -155,13 +162,13 @@
 <div class="loading-overlay" id="loadingOverlay" hidden>Working...</div>
 
 <script src="js/leaflet/leaflet.js"></script>
-<script src="js/utils.js?v=20261202b"></script>
-<script src="js/placeholders.js?v=20261202b"></script>
-<script src="js/storage.js?v=20261202b"></script>
-<script src="js/scoring.js?v=20261202b"></script>
-<script src="js/map-world.js?v=20261202b"></script>
-<script src="js/map-campus.js?v=20261202b"></script>
-<script src="js/autosave.js?v=20261202b"></script>
-<script src="js/editor.js?v=20261202b"></script>
+<script src="js/utils.js?v=20261202c"></script>
+<script src="js/placeholders.js?v=20261202c"></script>
+<script src="js/storage.js?v=20261202c"></script>
+<script src="js/scoring.js?v=20261202c"></script>
+<script src="js/map-world.js?v=20261202c"></script>
+<script src="js/map-campus.js?v=20261202c"></script>
+<script src="js/autosave.js?v=20261202c"></script>
+<script src="js/editor.js?v=20261202c"></script>
 </body>
 </html>

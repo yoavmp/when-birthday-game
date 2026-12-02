@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play -- When? Birthday Edition</title>
 <link rel="stylesheet" href="js/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css?v=20261202b">
+<link rel="stylesheet" href="css/styles.css?v=20261202c">
 <style>
   .hidden { display: none !important; }
   .import-row { display:flex; flex-direction:column; gap:0.8em; align-items:center; margin-top:1em; }
@@ -119,9 +119,11 @@
             <div class="stat-box"><span class="n" id="statYear"></span><span class="l" id="statYearLabel">Actual year</span></div>
             <div class="stat-box"><span class="n" id="statYearErr"></span><span class="l" id="statYearErrLabel">Year off by</span></div>
             <div class="stat-box"><span class="n" id="statDist"></span><span class="l">Distance off</span></div>
-            <div class="stat-box"><span class="n" id="statPoints"></span><span class="l">Round points</span></div>
+            <div class="stat-box"><span class="n" id="statLocScore"></span><span class="l">Location score</span></div>
+            <div class="stat-box"><span class="n" id="statTimeScore"></span><span class="l">Time score</span></div>
+            <div class="stat-box"><span class="n" id="statPoints"></span><span class="l">Round total</span></div>
           </div>
-          <div class="hint error-text hidden" id="revealPenaltyNote">🌍 Answered on the world map: scored against Tel Aviv University's location, minus a 10-point penalty.</div>
+          <div class="hint error-text hidden" id="revealPenaltyNote">🌍 World-map fallback: −10 points; maximum 90/100. (Scored against Tel Aviv University's general location, with the 10-point penalty already applied once above.)</div>
           <div class="caption-box hidden" id="revealCaption"></div>
           <div class="guess-row">
             <button class="btn btn-pink btn-big" id="nextRoundBtn">Next Round ▶</button>
@@ -136,10 +138,12 @@
       <h1>🎉 Game Over! 🎉</h1>
       <div class="final-score" id="finalScoreVal">0</div>
       <p>total points out of <span id="finalMaxVal">0</span></p>
-      <table class="recap-table">
-        <thead><tr><th>#</th><th>Place</th><th id="recapDateHeader">Date (guess / actual)</th><th>Points</th></tr></thead>
-        <tbody id="recapBody"></tbody>
-      </table>
+      <div class="recap-table-wrap">
+        <table class="recap-table">
+          <thead><tr><th>#</th><th>Place</th><th id="recapDateHeader">Date (guess / actual)</th><th>Location score</th><th>Time score</th><th>Round total</th></tr></thead>
+          <tbody id="recapBody"></tbody>
+        </table>
+      </div>
       <div class="guess-row" style="justify-content:center; margin-top:1.6em;">
         <button class="btn btn-teal btn-big" id="replayBtn">🔁 Replay Same Game</button>
         <button class="btn btn-outline btn-big" id="backToWelcomeBtn">🏠 Load Different Game</button>
@@ -156,12 +160,12 @@
 <div class="loading-overlay" id="loadingOverlay" hidden>Loading game...</div>
 
 <script src="js/leaflet/leaflet.js"></script>
-<script src="js/utils.js?v=20261202b"></script>
-<script src="js/placeholders.js?v=20261202b"></script>
-<script src="js/storage.js?v=20261202b"></script>
-<script src="js/scoring.js?v=20261202b"></script>
-<script src="js/map-world.js?v=20261202b"></script>
-<script src="js/map-campus.js?v=20261202b"></script>
-<script src="js/player.js?v=20261202b"></script>
+<script src="js/utils.js?v=20261202c"></script>
+<script src="js/placeholders.js?v=20261202c"></script>
+<script src="js/storage.js?v=20261202c"></script>
+<script src="js/scoring.js?v=20261202c"></script>
+<script src="js/map-world.js?v=20261202c"></script>
+<script src="js/map-campus.js?v=20261202c"></script>
+<script src="js/player.js?v=20261202c"></script>
 </body>
 </html>

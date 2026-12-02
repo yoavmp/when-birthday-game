@@ -61,13 +61,24 @@ share the new file (or re-import it yourself before starting).
 
 - Up to 100 location points (world: great-circle distance; campus: %
   of the uploaded map's diagonal) + up to 100 date points, 200 per round.
+  The reveal screen and the final recap table both show these two
+  component scores separately (**Location score: X / 100**, **Time
+  score: Y / 100**) alongside the combined **Round total**.
 - Campus rounds can also be answered on the world map instead, scored
   against a fixed anchor coordinate you can see in the editor, with a
-  10-point penalty (max 190 that way).
+  10-point penalty -- the Location score is still shown out of 100 (e.g.
+  "90 / 100"), with a note explaining the lowered 90-point ceiling (max
+  round total 190 that way).
 - Date score: `round(100 * max(0, 1 - monthError / maxErrorMonths))`,
-  `monthError` = the absolute difference in calendar months. All of these
-  thresholds (including the allowed year range) are configurable in the
-  editor's Scoring Settings.
+  `monthError` = the absolute difference in calendar months. The default
+  `maxErrorMonths` (and its year-only-mode equivalent) is **half of the
+  allowed year range** -- e.g. 72 months for a 12-year range -- so an
+  exact match scores 100 and a guess at the midpoint of the range scores
+  0. All of these thresholds (including the allowed year range) are
+  configurable in the editor's Scoring Settings, which also has an
+  **"Apply default for current year range"** button to explicitly
+  recompute the date/year threshold for whatever range you've set,
+  without silently overwriting a value you've customized.
 
 ## Running it locally instead
 
