@@ -16,8 +16,8 @@ makes is fetching world-map tiles from OpenStreetMap.
 
 ## Live app
 
-- **Organizer Editor:** build or edit a game -- *(fill in your Pages URL)*/editor.html
-- **Player:** load a game file and play it on the shared screen -- *(fill in your Pages URL)*/game.html
+- **Organizer Editor:** build or edit a game -- https://yoavmp.github.io/when-birthday-game/editor.html
+- **Player:** load a game file and play it on the shared screen -- https://yoavmp.github.io/when-birthday-game/game.html
 
 ## How to use it
 
