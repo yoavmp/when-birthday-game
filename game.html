@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play -- When? Birthday Edition</title>
+<link rel="stylesheet" href="js/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/styles.css?v=20261202b">
+<style>
+  .hidden { display: none !important; }
+  .import-row { display:flex; flex-direction:column; gap:0.8em; align-items:center; margin-top:1em; }
+  .round-progress { font-size: 0.95rem; color: var(--muted); }
+  .month-year-controls { flex-direction: column; align-items: stretch; }
+  .date-select-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1em;
+    align-items: start;
+  }
+  .date-field { display: flex; flex-direction: column; gap: 0.35em; min-width: 0; }
+  .date-field label { font-weight: 700; font-size: 0.95rem; }
+  .date-field select, .date-field input[type=number] {
+    width: 100%;
+    box-sizing: border-box;
+    height: 3em;
+    font-size: 1.15rem;
+    font-weight: 700;
+  }
+  @media (max-width: 520px) {
+    .date-select-row { grid-template-columns: 1fr; }
+  }
+  .month-slider { width: 100%; margin-top: 0.8em; accent-color: var(--pink); height: 10px; }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="player-header hidden" id="playHeader">
+    <div class="round-pill" id="roundPill">Round 1 of 1</div>
+    <div class="score-pill" id="scorePill">Score: 0</div>
+    <button class="btn btn-outline btn-icon fullscreen-btn" id="fullscreenBtn" title="Toggle fullscreen">⛶</button>
+  </div>
+
+  <div class="container" id="welcomeScreen">
+    <div class="center-screen">
+      <div class="card welcome-card">
+        <div id="welcomeBranding">
+          <div style="font-size:3rem;">🎂</div>
+          <h1 class="title">When?</h1>
+          <p class="message">Birthday Edition -- a photo guessing game</p>
+        </div>
+        <div id="welcomeLoaded" class="hidden">
+          <div class="title" id="loadedTitle"></div>
+          <p class="message" id="loadedMessage"></p>
+          <p class="round-progress" id="loadedRoundCount"></p>
+        </div>
+
+        <div class="import-row">
+          <button class="btn btn-teal btn-big hidden" id="startGameBtn">▶ Start Game</button>
+          <button class="btn" id="loadGameBtn">📂 Load Game File</button>
+          <input type="file" id="loadGameInput" accept="application/json" hidden>
+          <button class="btn btn-outline btn-sm hidden" id="changeGameBtn">Load a different game file</button>
+        </div>
+        <p class="error-text hidden" id="loadError"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="container hidden" id="roundScreen">
+    <div class="play-grid">
+      <div>
+        <div class="photo-frame" id="photoFrame">
+          <img id="roundPhoto" src="" alt="Mystery photo">
+          <div class="enlarge-hint">🔍 Click photo to enlarge</div>
+        </div>
+      </div>
+      <div>
+        <div class="map-type-toggle hidden" id="answerModeToggle">
+          <button class="btn btn-sm" id="modeCampusBtn">📍 Campus Map</button>
+          <button class="btn btn-sm btn-outline" id="modeWorldBtn">🌍 World Map (−10 pts)</button>
+        </div>
+        <div class="hint error-text hidden" id="worldPenaltyNote">⚠ Answering on the world map scores against Tel Aviv University's general location, and loses 10 location points (a perfect guess scores 90, not 100).</div>
+        <div class="map-panel" id="mapPanel"></div>
+        <div class="map-legend">
+          <span><span class="dot dot-guess"></span>Your guess</span>
+          <span id="actualLegend" class="hidden"><span class="dot dot-actual"></span>Actual location</span>
+        </div>
+
+        <div class="year-controls" id="yearOnlyControls">
+          <span class="year-label">Year:</span>
+          <input type="range" id="yearSlider">
+          <input type="number" id="yearNumber" placeholder="----" inputmode="numeric" autocomplete="off">
+        </div>
+        <div class="hint error-text hidden" id="yearOnlyError"></div>
+
+        <div class="year-controls month-year-controls hidden" id="monthYearControls">
+          <div class="date-select-row">
+            <div class="date-field">
+              <label for="monthSelect">Month</label>
+              <select id="monthSelect"><option value="">-- Month --</option></select>
+            </div>
+            <div class="date-field">
+              <label for="monthYearNumber">Year</label>
+              <input type="number" id="monthYearNumber" placeholder="----" inputmode="numeric" autocomplete="off">
+            </div>
+          </div>
+          <div class="hint error-text hidden" id="monthYearError"></div>
+          <input type="range" class="month-slider" id="monthSlider">
+        </div>
+
+        <div class="guess-row">
+          <button class="btn btn-gold btn-big" id="guessBtn" disabled>Guess!</button>
+        </div>
+
+        <div class="reveal-panel hidden" id="revealPanel">
+          <h2 id="revealPlaceName">Revealed!</h2>
+          <div class="reveal-grid">
+            <div class="stat-box hidden" id="statGuessDateBox"><span class="n" id="statGuessDate"></span><span class="l">Your guess</span></div>
+            <div class="stat-box"><span class="n" id="statYear"></span><span class="l" id="statYearLabel">Actual year</span></div>
+            <div class="stat-box"><span class="n" id="statYearErr"></span><span class="l" id="statYearErrLabel">Year off by</span></div>
+            <div class="stat-box"><span class="n" id="statDist"></span><span class="l">Distance off</span></div>
+            <div class="stat-box"><span class="n" id="statPoints"></span><span class="l">Round points</span></div>
+          </div>
+          <div class="hint error-text hidden" id="revealPenaltyNote">🌍 Answered on the world map: scored against Tel Aviv University's location, minus a 10-point penalty.</div>
+          <div class="caption-box hidden" id="revealCaption"></div>
+          <div class="guess-row">
+            <button class="btn btn-pink btn-big" id="nextRoundBtn">Next Round ▶</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container hidden" id="finalScreen">
+    <div class="final-screen">
+      <h1>🎉 Game Over! 🎉</h1>
+      <div class="final-score" id="finalScoreVal">0</div>
+      <p>total points out of <span id="finalMaxVal">0</span></p>
+      <table class="recap-table">
+        <thead><tr><th>#</th><th>Place</th><th id="recapDateHeader">Date (guess / actual)</th><th>Points</th></tr></thead>
+        <tbody id="recapBody"></tbody>
+      </table>
+      <div class="guess-row" style="justify-content:center; margin-top:1.6em;">
+        <button class="btn btn-teal btn-big" id="replayBtn">🔁 Replay Same Game</button>
+        <button class="btn btn-outline btn-big" id="backToWelcomeBtn">🏠 Load Different Game</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="modal-backdrop" id="imgModal" hidden>
+  <button class="modal-close" id="imgModalClose">&times;</button>
+  <img class="modal-img" id="imgModalImg">
+</div>
+<div class="loading-overlay" id="loadingOverlay" hidden>Loading game...</div>
+
+<script src="js/leaflet/leaflet.js"></script>
+<script src="js/utils.js?v=20261202b"></script>
+<script src="js/placeholders.js?v=20261202b"></script>
+<script src="js/storage.js?v=20261202b"></script>
+<script src="js/scoring.js?v=20261202b"></script>
+<script src="js/map-world.js?v=20261202b"></script>
+<script src="js/map-campus.js?v=20261202b"></script>
+<script src="js/player.js?v=20261202b"></script>
+</body>
+</html>

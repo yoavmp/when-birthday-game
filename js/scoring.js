@@ -1,0 +1,92 @@
+// Scoring formulas, shared by the player and the organizer's own reference.
+//
+// Both location scoring and year scoring use the same simple, explainable
+// shape: a linear fall-off from 100 points at zero error down to 0 points
+// at a configurable "max error" scale. See README.md for the exact formulas.
+'use strict';
+
+const EARTH_RADIUS_KM = 6371;
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return EARTH_RADIUS_KM * c;
+}
+
+/** Linear fall-off: 100 pts at error=0, 0 pts at error>=maxError. */
+function linearScore(error, maxError) {
+  if (!(maxError > 0)) return 0;
+  const ratio = error / maxError;
+  return Math.round(clamp(100 * (1 - ratio), 0, 100));
+}
+
+function scoreWorldRound(guessLatLng, actualLatLng, maxErrorKm) {
+  const distanceKm = haversineKm(
+    guessLatLng.lat, guessLatLng.lng,
+    actualLatLng.lat, actualLatLng.lng
+  );
+  return { distanceKm, locationScore: linearScore(distanceKm, maxErrorKm) };
+}
+
+/**
+ * Campus error is measured relative to the *original uploaded map image's*
+ * pixel diagonal, using normalized (0..1) coordinates that are independent
+ * of the viewer's current zoom/pan/window size. errorFraction is the guess
+ * distance divided by the full image diagonal (so 1.0 = guess is a full
+ * diagonal away from the true point).
+ */
+function scoreCampusRound(guessFrac, actualFrac, mapWidthPx, mapHeightPx, maxErrorFraction, realWorldDiagonal) {
+  const dx = (guessFrac.x - actualFrac.x) * mapWidthPx;
+  const dy = (guessFrac.y - actualFrac.y) * mapHeightPx;
+  const pixelDistance = Math.sqrt(dx * dx + dy * dy);
+  const diagonalPx = Math.sqrt(mapWidthPx * mapWidthPx + mapHeightPx * mapHeightPx);
+  const errorFraction = diagonalPx > 0 ? pixelDistance / diagonalPx : 0;
+  const result = {
+    errorFraction,
+    locationScore: linearScore(errorFraction, maxErrorFraction),
+  };
+  if (realWorldDiagonal && realWorldDiagonal > 0) {
+    result.realWorldDistance = errorFraction * realWorldDiagonal;
+  }
+  return result;
+}
+
+function scoreYear(guessYear, actualYear, maxErrorYears) {
+  const yearError = Math.abs(guessYear - actualYear);
+  return { yearError, yearScore: linearScore(yearError, maxErrorYears) };
+}
+
+/**
+ * Month+year date mode scoring: error measured in whole calendar months
+ * (e.g. March 2020 -> April 2021 is 13 months, not 1 year). Same linear
+ * fall-off shape as everything else:
+ *   monthError = abs((guessYear - actualYear) * 12 + guessMonth - actualMonth)
+ *   dateScore = round(100 * max(0, 1 - monthError / maxErrorMonths))
+ */
+function scoreDate(guessMonth, guessYear, actualMonth, actualYear, maxErrorMonths) {
+  const monthError = Math.abs((guessYear - actualYear) * 12 + (guessMonth - actualMonth));
+  return { monthError, dateScore: linearScore(monthError, maxErrorMonths) };
+}
+
+/**
+ * Scores a campus round that was answered on the WORLD map instead of the
+ * custom campus map: the guess is compared against the game's fixed
+ * campusWorldAnchor (Tel Aviv University's general location) using the
+ * normal world distance formula, then a flat penalty is subtracted from
+ * the location score (never below 0). A perfect guess therefore scores
+ * 100 - penalty (90 with the default 10-point penalty) instead of 100.
+ */
+function scoreCampusRoundWorldFallback(guessLatLng, anchorLatLng, maxErrorKm, penalty) {
+  const base = scoreWorldRound(guessLatLng, anchorLatLng, maxErrorKm);
+  return {
+    distanceKm: base.distanceKm,
+    rawLocationScore: base.locationScore,
+    locationScore: Math.max(0, base.locationScore - penalty),
+    penaltyApplied: penalty,
+  };
+}

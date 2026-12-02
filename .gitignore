@@ -1,0 +1,10 @@
+# This repo is app-code-only -- never commit personal game content here.
+*.pptx
+/extracted_photos/
+/maps/
+/game-exports/
+*-birthday-game.json
+*game*.json
+exported-*.json
+.DS_Store
+Thumbs.db

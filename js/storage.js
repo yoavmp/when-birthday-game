@@ -1,0 +1,243 @@
+// Game data model: schema, defaults, validation, and import/export helpers.
+// Shared by editor.js (organizer) and player.js.
+'use strict';
+
+const GAME_SCHEMA_VERSION = 1;
+
+// Default allowed year range for a brand-new game.
+const DEFAULT_YEAR_RANGE = { min: 2014, max: 2026 };
+
+// Tel Aviv University, Israel -- the predefined world-map coordinate used
+// as the "actual answer" whenever a player answers a campus round on the
+// world map instead of the custom campus map (see scoring.js /
+// scoreCampusRoundWorldFallback). One fixed coordinate is used for every
+// campus round in the game, rather than a per-round value, since the
+// fallback is meant to represent "the campus as a whole", not any single
+// building. 32.1133N, 34.8043E is the commonly cited coordinate for TAU's
+// central campus (near Entin Square), sourced from general geographic
+// knowledge rather than survey-grade GPS -- it's precise enough for a
+// "how close to campus were you" fallback score.
+function defaultCampusWorldAnchor() {
+  return { lat: 32.1133, lng: 34.8043, label: 'Tel Aviv University, Israel' };
+}
+
+// Points subtracted from a campus round's location score when the player
+// answers on the world map instead of the custom campus map.
+const CAMPUS_WORLD_FALLBACK_PENALTY = 10;
+
+function defaultScoring() {
+  return {
+    // World rounds (and the world-map fallback for campus rounds):
+    // location error measured in kilometers (great-circle).
+    worldMaxErrorKm: 2000,
+    // Campus rounds: error measured as a fraction of the uploaded map
+    // image's pixel diagonal (0..1+), independent of zoom/window size.
+    // 0.25 (25% of the diagonal) is calibrated for the bundled Tel Aviv
+    // University campus map -- see README.md "Campus map calibration" for
+    // how this was estimated. If you replace the campus map image with a
+    // very different one, you may want to revisit this value.
+    campusMaxErrorFraction: 0.25,
+    // Estimated real-world length (in meters) of the campus map image's
+    // diagonal, used only to additionally display an approximate
+    // real-world distance alongside the unitless map-fraction score.
+    // 1200m is an estimate for the bundled TAU map (see README.md) -- it
+    // is NOT a precise survey measurement, since the map itself is a
+    // stylized illustration, not a geographically accurate scan. Set to
+    // null to keep campus distances unitless only.
+    campusRealWorldDiagonalMeters: 1200,
+    // Year-only date mode (game.dateMode === 'year', used by older game
+    // files -- see below): year error measured in years. 12 years matches
+    // the game's default scoring request: 100 points at zero error,
+    // falling linearly to 0 points at a 12-year error.
+    yearMaxErrorYears: 12,
+    // Month+year date mode (game.dateMode === 'month'): error measured in
+    // calendar months. 155 is the full span of the default allowed range
+    // (January 2014 through December 2026 inclusive is 155 months from end
+    // to end), so by default a guess at the opposite end of the allowed
+    // range scores 0 date points.
+    dateMaxErrorMonths: 155,
+  };
+}
+
+// Two ways a game can ask for "when": the original year-only mode (kept so
+// older exported game files keep working exactly as before), and the
+// newer month+year mode. A game's dateMode is set once (new games default
+// to 'month'; older imported files without this field default to 'year'
+// to preserve their original behavior) and only changes via an explicit
+// "Convert to Month+Year Mode" action in the Organizer Editor.
+const DATE_MODE_YEAR_ONLY = 'year';
+const DATE_MODE_MONTH_YEAR = 'month';
+
+function createEmptyRound(mapType, photo) {
+  return {
+    id: uid(),
+    mapType, // 'world' | 'campus'
+    photo: photo || null, // { dataUrl, name, width, height }
+    answer: null, // world: {lat,lng}  campus: {x,y} fractions 0..1
+    year: null,
+    month: null, // 1-12; only used/required when game.dateMode === 'month'. Never auto-filled.
+    placeName: '',
+    caption: '',
+  };
+}
+
+/** A bare game shell with no rounds and no campus map -- the base that
+ *  either gets filled in with real default content (see editor.js's
+ *  bootstrapFreshGame, which fetches the bundled campus map + extracted
+ *  photos) or used as-is if that fetch fails for some reason. */
+function createEmptyGame() {
+  return {
+    schemaVersion: GAME_SCHEMA_VERSION,
+    title: 'Happy Birthday!',
+    message: 'Guess where and when each photo was taken. Good luck!',
+    yearRange: { min: DEFAULT_YEAR_RANGE.min, max: DEFAULT_YEAR_RANGE.max },
+    // New games default to month+year dates. Older imported files without
+    // this field default to 'year' instead -- see validateImportedGame.
+    dateMode: DATE_MODE_MONTH_YEAR,
+    scoring: defaultScoring(),
+    campusMap: null,
+    campusWorldAnchor: defaultCampusWorldAnchor(),
+    rounds: [],
+  };
+}
+
+/** Used only as a last-resort fallback (e.g. this is a non-http context, or
+ *  the bundled photos/map failed to load) so the editor still has *something*
+ *  visible to demonstrate both map types. */
+function createPlaceholderGame() {
+  const worldPhoto = {
+    dataUrl: placeholderPhotoDataUrl('World Map Example', '#ff8a65', '#6a5acd'),
+    name: 'placeholder-world.svg',
+    width: PLACEHOLDER_PHOTO_W,
+    height: PLACEHOLDER_PHOTO_H,
+  };
+  const campusPhoto = {
+    dataUrl: placeholderPhotoDataUrl('Campus Map Example', '#26a69a', '#5c6bc0'),
+    name: 'placeholder-campus.svg',
+    width: PLACEHOLDER_PHOTO_W,
+    height: PLACEHOLDER_PHOTO_H,
+  };
+
+  const worldRound = createEmptyRound('world', worldPhoto);
+  worldRound.caption = 'This is a placeholder round. Replace the photo and set the real answer in the Organizer editor.';
+
+  const campusRound = createEmptyRound('campus', campusPhoto);
+  campusRound.caption = 'This is a placeholder round. Replace the photo and set the real answer in the Organizer editor.';
+
+  const game = createEmptyGame();
+  game.campusMap = {
+    dataUrl: placeholderCampusMapDataUrl(),
+    name: 'placeholder-campus-map.svg',
+    width: PLACEHOLDER_CAMPUS_W,
+    height: PLACEHOLDER_CAMPUS_H,
+  };
+  game.rounds = [worldRound, campusRound];
+  return game;
+}
+
+/** Is this round fully playable (has a photo, a located answer, and a valid date)? */
+function roundIssues(game, round) {
+  const issues = [];
+  if (!round.photo || !round.photo.dataUrl) issues.push('missing photo');
+  if (round.mapType === 'world') {
+    if (!round.answer || typeof round.answer.lat !== 'number' || typeof round.answer.lng !== 'number') {
+      issues.push('missing location');
+    }
+  } else if (round.mapType === 'campus') {
+    if (!game.campusMap || !game.campusMap.dataUrl) issues.push('no campus map uploaded');
+    if (!round.answer || typeof round.answer.x !== 'number' || typeof round.answer.y !== 'number') {
+      issues.push('missing location');
+    }
+  } else {
+    issues.push('unknown map type');
+  }
+
+  if (game.dateMode === DATE_MODE_MONTH_YEAR) {
+    const hasMonth = typeof round.month === 'number' && round.month >= 1 && round.month <= 12;
+    const hasYear = typeof round.year === 'number' && Number.isFinite(round.year);
+    if (!hasMonth) issues.push('missing month');
+    if (!hasYear) issues.push('missing year');
+    if (hasMonth && hasYear && game.yearRange) {
+      const idx = dateToMonthIndex(round.month, round.year, game.yearRange.min);
+      const maxIdx = maxMonthIndex(game.yearRange);
+      if (idx < 0 || idx > maxIdx) issues.push('date outside allowed range');
+    }
+  } else {
+    // Original year-only behavior, unchanged, so older game files keep
+    // working exactly as they always have.
+    if (typeof round.year !== 'number' || !Number.isFinite(round.year)) {
+      issues.push('missing year');
+    } else if (game.yearRange && (round.year < game.yearRange.min || round.year > game.yearRange.max)) {
+      issues.push('year outside allowed range');
+    }
+  }
+  return issues;
+}
+
+function gameIssues(game) {
+  const issues = [];
+  if (!game.rounds || game.rounds.length === 0) issues.push('no rounds yet');
+  (game.rounds || []).forEach((r, i) => {
+    const ri = roundIssues(game, r);
+    if (ri.length) issues.push(`Round ${i + 1}: ${ri.join(', ')}`);
+  });
+  return issues;
+}
+
+function isGameReadyToPlay(game) {
+  return gameIssues(game).length === 0;
+}
+
+/** Validate the shape of an imported object; throws a descriptive Error if invalid. */
+function validateImportedGame(obj) {
+  if (!obj || typeof obj !== 'object') throw new Error('File is not a valid game (not a JSON object).');
+  if (obj.schemaVersion == null) throw new Error('File is missing a schemaVersion -- it may not be a When? Birthday Edition game file.');
+  if (obj.schemaVersion > GAME_SCHEMA_VERSION) {
+    throw new Error('This game file was created by a newer version of the app (schema v' + obj.schemaVersion + '). Please update the app.');
+  }
+  if (!Array.isArray(obj.rounds)) throw new Error('File is missing its rounds list.');
+  obj.rounds.forEach((r, i) => {
+    if (!r || typeof r !== 'object') throw new Error(`Round ${i + 1} is malformed.`);
+    if (r.mapType !== 'world' && r.mapType !== 'campus') {
+      throw new Error(`Round ${i + 1} has an unknown map type "${r.mapType}".`);
+    }
+  });
+  if (!obj.scoring) obj.scoring = defaultScoring();
+  // Older exported files predate the month+year date scoring -- give them
+  // the default threshold so it's available if the game is later converted.
+  if (typeof obj.scoring.dateMaxErrorMonths !== 'number') obj.scoring.dateMaxErrorMonths = 155;
+  if (!obj.yearRange) obj.yearRange = { min: DEFAULT_YEAR_RANGE.min, max: DEFAULT_YEAR_RANGE.max };
+  // Older exported files predate month+year dates entirely (no dateMode
+  // field at all) -- default THOSE to 'year' so they keep behaving exactly
+  // as they always have (year-only, no month required) unless the
+  // organizer explicitly converts them in the editor. A file that already
+  // has an explicit dateMode (from this version or later) keeps whatever
+  // it says, whether that's 'year' (an older file that just hasn't been
+  // converted yet) or 'month'.
+  if (obj.dateMode !== DATE_MODE_MONTH_YEAR && obj.dateMode !== DATE_MODE_YEAR_ONLY) {
+    obj.dateMode = DATE_MODE_YEAR_ONLY;
+  }
+  // Older exported files predate the campus world-map fallback feature --
+  // give them the same fixed anchor so it becomes available without
+  // disturbing anything they already set.
+  if (!obj.campusWorldAnchor || typeof obj.campusWorldAnchor.lat !== 'number' || typeof obj.campusWorldAnchor.lng !== 'number') {
+    obj.campusWorldAnchor = defaultCampusWorldAnchor();
+  }
+  // Backfill ids / defaults for forward-compatible tolerance of hand-edited files.
+  obj.rounds.forEach((r) => {
+    if (!r.id) r.id = uid();
+    if (typeof r.placeName !== 'string') r.placeName = '';
+    if (typeof r.caption !== 'string') r.caption = '';
+    if (r.year === undefined) r.year = null;
+    if (r.answer === undefined) r.answer = null;
+    // Never silently assign a month to an existing answer that doesn't
+    // have one -- missing stays missing (and will be flagged by
+    // roundIssues once/if the game is in month+year mode).
+    if (typeof r.month !== 'number' || r.month < 1 || r.month > 12) r.month = null;
+  });
+  return obj;
+}
+
+function cloneGame(game) {
+  return JSON.parse(JSON.stringify(game));
+}

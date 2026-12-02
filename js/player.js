@@ -1,0 +1,601 @@
+// Player Mode logic (shared-screen / TV play).
+'use strict';
+
+let game = null;
+let roundIndex = 0;
+let totalScore = 0;
+let recap = [];
+let mapViewer = null;
+let currentGuessAnswer = null;
+let yearChosen = false;
+let guessYearValue = null;
+// Only used when game.dateMode === 'month' (the year-mode path above is
+// untouched, preserving older game files' original year-only behavior).
+let monthChosen = false;
+let guessMonthValue = null;
+let roundLocked = false;
+
+function isMonthMode() { return game && game.dateMode === DATE_MODE_MONTH_YEAR; }
+function dateChosen() { return isMonthMode() ? (monthChosen && yearChosen) : yearChosen; }
+
+// For campus rounds only: which coordinate system the player is currently
+// answering in. Defaults to 'campus' every round. The two guesses are kept
+// in separate slots so switching back and forth never converts/carries a
+// pin from one coordinate system into the other -- only the slot matching
+// the mode active at submission time is scored.
+let answerMode = 'campus';
+let campusModeGuess = null;
+let worldModeGuess = null;
+
+function activeCoordMode(round) {
+  return round.mapType === 'campus' ? answerMode : 'world';
+}
+
+const $ = (sel) => document.querySelector(sel);
+const el = {
+  playHeader: $('#playHeader'),
+  roundPill: $('#roundPill'),
+  scorePill: $('#scorePill'),
+  fullscreenBtn: $('#fullscreenBtn'),
+
+  welcomeScreen: $('#welcomeScreen'),
+  welcomeBranding: $('#welcomeBranding'),
+  welcomeLoaded: $('#welcomeLoaded'),
+  loadedTitle: $('#loadedTitle'),
+  loadedMessage: $('#loadedMessage'),
+  loadedRoundCount: $('#loadedRoundCount'),
+  startGameBtn: $('#startGameBtn'),
+  loadGameBtn: $('#loadGameBtn'),
+  loadGameInput: $('#loadGameInput'),
+  changeGameBtn: $('#changeGameBtn'),
+  loadError: $('#loadError'),
+
+  roundScreen: $('#roundScreen'),
+  roundPhoto: $('#roundPhoto'),
+  answerModeToggle: $('#answerModeToggle'),
+  modeCampusBtn: $('#modeCampusBtn'),
+  modeWorldBtn: $('#modeWorldBtn'),
+  worldPenaltyNote: $('#worldPenaltyNote'),
+  revealPenaltyNote: $('#revealPenaltyNote'),
+  mapPanel: $('#mapPanel'),
+  actualLegend: $('#actualLegend'),
+  yearOnlyControls: $('#yearOnlyControls'),
+  yearSlider: $('#yearSlider'),
+  yearNumber: $('#yearNumber'),
+  yearOnlyError: $('#yearOnlyError'),
+  monthYearControls: $('#monthYearControls'),
+  monthSelect: $('#monthSelect'),
+  monthYearNumber: $('#monthYearNumber'),
+  monthSlider: $('#monthSlider'),
+  monthYearError: $('#monthYearError'),
+  guessBtn: $('#guessBtn'),
+  revealPanel: $('#revealPanel'),
+  revealPlaceName: $('#revealPlaceName'),
+  statGuessDateBox: $('#statGuessDateBox'),
+  statGuessDate: $('#statGuessDate'),
+  statYear: $('#statYear'),
+  statYearLabel: $('#statYearLabel'),
+  statYearErr: $('#statYearErr'),
+  statYearErrLabel: $('#statYearErrLabel'),
+  statDist: $('#statDist'),
+  statDistLabel: $('#statDist').closest('.stat-box').querySelector('.l'),
+  statPoints: $('#statPoints'),
+  revealCaption: $('#revealCaption'),
+  nextRoundBtn: $('#nextRoundBtn'),
+
+  finalScreen: $('#finalScreen'),
+  finalScoreVal: $('#finalScoreVal'),
+  finalMaxVal: $('#finalMaxVal'),
+  recapBody: $('#recapBody'),
+  replayBtn: $('#replayBtn'),
+  backToWelcomeBtn: $('#backToWelcomeBtn'),
+
+  imgModal: $('#imgModal'),
+  imgModalImg: $('#imgModalImg'),
+  imgModalClose: $('#imgModalClose'),
+  loadingOverlay: $('#loadingOverlay'),
+};
+
+function showLoading(msg) { el.loadingOverlay.hidden = false; el.loadingOverlay.textContent = msg || 'Loading...'; }
+function hideLoading() { el.loadingOverlay.hidden = true; }
+
+MONTH_NAMES.forEach((name, i) => {
+  const opt = document.createElement('option');
+  opt.value = String(i + 1);
+  opt.textContent = name;
+  el.monthSelect.appendChild(opt);
+});
+
+function openImageModal(dataUrl) { el.imgModalImg.src = dataUrl; el.imgModal.hidden = false; }
+el.imgModalClose.addEventListener('click', () => { el.imgModal.hidden = true; });
+el.imgModal.addEventListener('click', (e) => { if (e.target === el.imgModal) el.imgModal.hidden = true; });
+el.roundPhoto.addEventListener('click', () => { if (game) openImageModal(game.rounds[roundIndex].photo.dataUrl); });
+
+// ---------------- Loading a game ----------------
+
+function loadGameFromObject(obj) {
+  const validated = validateImportedGame(obj);
+  game = validated;
+  el.loadError.classList.add('hidden');
+  el.welcomeBranding.classList.add('hidden');
+  el.welcomeLoaded.classList.remove('hidden');
+  el.changeGameBtn.classList.remove('hidden');
+  el.loadedTitle.textContent = game.title || 'Happy Birthday!';
+  el.loadedMessage.textContent = game.message || '';
+  const issues = gameIssues(game);
+  if (issues.length > 0) {
+    el.loadedRoundCount.innerHTML = `<span class="error-text">This game has ${issues.length} unfinished round issue(s) and can't be played yet. Fix it in the Organizer Editor and re-export.</span>`;
+    el.startGameBtn.classList.add('hidden');
+  } else {
+    el.loadedRoundCount.innerHTML = `<span class="ok-text">${game.rounds.length} round(s) ready to play.</span>`;
+    el.startGameBtn.classList.remove('hidden');
+  }
+}
+
+function showLoadError(message) {
+  el.loadError.textContent = message;
+  el.loadError.classList.remove('hidden');
+}
+
+el.loadGameBtn.addEventListener('click', () => el.loadGameInput.click());
+el.changeGameBtn.addEventListener('click', () => el.loadGameInput.click());
+el.loadGameInput.addEventListener('change', async () => {
+  const file = el.loadGameInput.files[0];
+  el.loadGameInput.value = '';
+  if (!file) return;
+  showLoading('Loading game file...');
+  try {
+    const text = await readFileAsText(file);
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (err) {
+      throw new Error('That file is not valid JSON -- make sure you selected the exported game file.');
+    }
+    loadGameFromObject(parsed);
+  } catch (err) {
+    showLoadError('Could not load that game: ' + err.message);
+  } finally {
+    hideLoading();
+  }
+});
+
+(function initFromPreview() {
+  const params = new URLSearchParams(location.search);
+  if (params.get('preview') === '1') {
+    try {
+      const raw = sessionStorage.getItem('whenBirthdayPreviewGame');
+      if (raw) loadGameFromObject(JSON.parse(raw));
+      else showLoadError('No preview game found in this browser tab. Load a game file instead.');
+    } catch (err) {
+      showLoadError('Could not load the preview game: ' + err.message);
+    }
+  }
+})();
+
+// ---------------- Fullscreen ----------------
+
+el.fullscreenBtn.addEventListener('click', () => {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen().catch(() => {});
+  }
+});
+
+// ---------------- Game flow ----------------
+
+el.startGameBtn.addEventListener('click', () => {
+  if (!game || !isGameReadyToPlay(game)) return;
+  roundIndex = 0;
+  totalScore = 0;
+  recap = [];
+  el.welcomeScreen.classList.add('hidden');
+  el.playHeader.classList.remove('hidden');
+  el.roundScreen.classList.remove('hidden');
+  el.finalScreen.classList.add('hidden');
+  loadRound(0);
+});
+
+function teardownMapViewer() {
+  if (mapViewer && mapViewer.destroy) mapViewer.destroy();
+  mapViewer = null;
+}
+
+function mountMapForRound(round) {
+  teardownMapViewer();
+  el.mapPanel.innerHTML = '';
+  const mode = activeCoordMode(round);
+
+  if (mode === 'world') {
+    currentGuessAnswer = worldModeGuess;
+    mapViewer = new WorldMapViewer(el.mapPanel, {
+      onPick: (latlng) => { if (roundLocked) return; worldModeGuess = latlng; currentGuessAnswer = latlng; updateGuessButtonState(); },
+    });
+    mapViewer.resetView();
+    if (worldModeGuess) mapViewer.setGuess(worldModeGuess);
+  } else {
+    if (!game.campusMap || !game.campusMap.dataUrl) {
+      el.mapPanel.innerHTML = '<div class="empty-hint" style="color:#fff; padding:2em; text-align:center;">This round needs a campus map, but none is set in this game file.</div>';
+      currentGuessAnswer = null;
+      return;
+    }
+    currentGuessAnswer = campusModeGuess;
+    mapViewer = new CampusMapViewer(el.mapPanel, {
+      onPick: (frac) => { if (roundLocked) return; campusModeGuess = frac; currentGuessAnswer = frac; updateGuessButtonState(); },
+    });
+    mapViewer.loadImage(game.campusMap.dataUrl, game.campusMap.width, game.campusMap.height).then(() => {
+      if (campusModeGuess) mapViewer.setGuess(campusModeGuess);
+    });
+  }
+  if (mapViewer) mapViewer.setLocked(roundLocked);
+}
+
+function updateAnswerModeToggleUI() {
+  el.modeCampusBtn.classList.toggle('btn-outline', answerMode !== 'campus');
+  el.modeWorldBtn.classList.toggle('btn-outline', answerMode !== 'world');
+  el.worldPenaltyNote.classList.toggle('hidden', answerMode !== 'world');
+  el.modeCampusBtn.disabled = roundLocked;
+  el.modeWorldBtn.disabled = roundLocked;
+}
+
+function switchAnswerMode(round, mode) {
+  if (roundLocked || answerMode === mode) return;
+  answerMode = mode;
+  updateAnswerModeToggleUI();
+  mountMapForRound(round);
+  updateGuessButtonState();
+}
+
+el.modeCampusBtn.addEventListener('click', () => switchAnswerMode(game.rounds[roundIndex], 'campus'));
+el.modeWorldBtn.addEventListener('click', () => switchAnswerMode(game.rounds[roundIndex], 'world'));
+
+function loadRound(i) {
+  const round = game.rounds[i];
+  roundLocked = false;
+  currentGuessAnswer = null;
+  yearChosen = false;
+  guessYearValue = null;
+  monthChosen = false;
+  guessMonthValue = null;
+  answerMode = 'campus';
+  campusModeGuess = null;
+  worldModeGuess = null;
+
+  if (round.mapType === 'campus') {
+    el.answerModeToggle.classList.remove('hidden');
+    updateAnswerModeToggleUI();
+  } else {
+    el.answerModeToggle.classList.add('hidden');
+    el.worldPenaltyNote.classList.add('hidden');
+  }
+  el.revealPenaltyNote.classList.add('hidden');
+
+  el.roundPill.textContent = `Round ${i + 1} of ${game.rounds.length}`;
+  el.scorePill.textContent = `Score: ${totalScore}`;
+  el.roundPhoto.src = round.photo.dataUrl;
+  el.roundPhoto.alt = 'Mystery photo';
+
+  el.actualLegend.classList.add('hidden');
+  el.revealPanel.classList.add('hidden');
+  el.revealCaption.classList.add('hidden');
+  // Clear previous round's reveal content from the DOM entirely (not just
+  // hidden via CSS) so nothing about this round's answer is present before
+  // the player actually guesses.
+  el.revealPlaceName.textContent = '';
+  el.statGuessDate.textContent = '';
+  el.statYear.textContent = '';
+  el.statYearErr.textContent = '';
+  el.statDist.textContent = '';
+  el.statPoints.textContent = '';
+  el.revealCaption.textContent = '';
+  el.statGuessDateBox.classList.add('hidden');
+
+  if (isMonthMode()) {
+    el.yearOnlyControls.classList.add('hidden');
+    el.monthYearControls.classList.remove('hidden');
+    const maxIdx = maxMonthIndex(game.yearRange);
+    el.monthSlider.min = 0;
+    el.monthSlider.max = maxIdx;
+    el.monthSlider.step = 1;
+    el.monthSlider.value = Math.round(maxIdx / 2);
+    el.monthSlider.disabled = false;
+    el.monthSelect.value = '';
+    el.monthSelect.disabled = false;
+    el.monthYearNumber.min = game.yearRange.min;
+    el.monthYearNumber.max = game.yearRange.max;
+    el.monthYearNumber.value = '';
+    el.monthYearNumber.disabled = false;
+    el.monthYearError.classList.add('hidden');
+    el.monthYearError.textContent = '';
+  } else {
+    el.yearOnlyControls.classList.remove('hidden');
+    el.monthYearControls.classList.add('hidden');
+    el.yearSlider.min = game.yearRange.min;
+    el.yearSlider.max = game.yearRange.max;
+    el.yearSlider.step = 1;
+    el.yearSlider.value = Math.round((game.yearRange.min + game.yearRange.max) / 2);
+    el.yearSlider.disabled = false;
+    el.yearNumber.min = game.yearRange.min;
+    el.yearNumber.max = game.yearRange.max;
+    el.yearNumber.value = '';
+    el.yearNumber.disabled = false;
+    el.yearOnlyError.classList.add('hidden');
+    el.yearOnlyError.textContent = '';
+  }
+
+  mountMapForRound(round);
+  updateGuessButtonState();
+}
+
+function updateGuessButtonState() {
+  el.guessBtn.disabled = roundLocked || currentGuessAnswer == null || !dateChosen();
+}
+
+// ---- Year-only mode controls ----
+// The number input is intentionally NOT clamped/rewritten on every
+// keystroke -- that would make it impossible to type a full year at all
+// (e.g. typing "2" would immediately become "2014"). A value is only
+// accepted once it's a complete, in-range four-digit year; anything else
+// (blank, "2", "20", "202", or out-of-range once complete) just leaves
+// yearChosen false -- so the slider/Guess button go back to "not chosen"
+// without ever touching what the player actually typed. A validation
+// message only appears on blur/Enter, and only for non-empty input that
+// still isn't a valid complete year.
+el.yearSlider.addEventListener('input', () => {
+  if (roundLocked) return;
+  yearChosen = true;
+  guessYearValue = parseInt(el.yearSlider.value, 10);
+  el.yearNumber.value = guessYearValue;
+  el.yearOnlyError.classList.add('hidden');
+  updateGuessButtonState();
+});
+el.yearNumber.addEventListener('input', () => {
+  if (roundLocked) return;
+  const raw = el.yearNumber.value;
+  if (isCompleteValidYear(raw, game.yearRange.min, game.yearRange.max)) {
+    yearChosen = true;
+    guessYearValue = parseInt(raw, 10);
+    el.yearSlider.value = guessYearValue;
+    el.yearOnlyError.classList.add('hidden');
+  } else {
+    yearChosen = false;
+    guessYearValue = null;
+    // Don't show the error mid-typing -- only on blur/Enter (below).
+    el.yearOnlyError.classList.add('hidden');
+  }
+  updateGuessButtonState();
+});
+function validateYearOnlyOnCommit() {
+  const raw = el.yearNumber.value.trim();
+  if (raw === '') { el.yearOnlyError.classList.add('hidden'); return; }
+  if (isCompleteValidYear(raw, game.yearRange.min, game.yearRange.max)) {
+    el.yearOnlyError.classList.add('hidden');
+  } else {
+    el.yearOnlyError.textContent = `Enter a complete year between ${game.yearRange.min} and ${game.yearRange.max}.`;
+    el.yearOnlyError.classList.remove('hidden');
+  }
+}
+el.yearNumber.addEventListener('blur', () => { if (!roundLocked) validateYearOnlyOnCommit(); });
+el.yearNumber.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !roundLocked) validateYearOnlyOnCommit(); });
+
+// ---- Month + year mode controls ----
+// The slider is a single continuous index (0 = January of yearRange.min)
+// so each step is exactly one month; it's kept in sync with the month
+// select + year number in both directions.
+function syncDateControlsFromSlider() {
+  const idx = parseInt(el.monthSlider.value, 10);
+  const { month, year } = monthIndexToDate(idx, game.yearRange.min);
+  guessMonthValue = month;
+  guessYearValue = year;
+  monthChosen = true;
+  yearChosen = true;
+  el.monthSelect.value = String(month);
+  el.monthYearNumber.value = year;
+  el.monthYearError.classList.add('hidden');
+  updateGuessButtonState();
+}
+el.monthSlider.addEventListener('input', () => { if (roundLocked) return; syncDateControlsFromSlider(); });
+
+// Same non-clamping approach as the year-only input above, plus: a
+// previously-valid year is never allowed to keep Guess enabled once the
+// field no longer shows a complete valid year (e.g. the player selects-all
+// and starts retyping) -- yearChosen/guessYearValue are reset immediately.
+function syncDateControlsFromInputs() {
+  const m = parseInt(el.monthSelect.value, 10);
+  const monthOk = Number.isFinite(m) && m >= 1 && m <= 12;
+  monthChosen = monthOk;
+  guessMonthValue = monthOk ? m : null;
+
+  const raw = el.monthYearNumber.value;
+  if (isCompleteValidYear(raw, game.yearRange.min, game.yearRange.max)) {
+    yearChosen = true;
+    guessYearValue = parseInt(raw, 10);
+    el.monthYearError.classList.add('hidden');
+  } else {
+    yearChosen = false;
+    guessYearValue = null;
+    el.monthYearError.classList.add('hidden'); // only shown on blur/Enter, not mid-typing
+  }
+
+  if (monthChosen && yearChosen) {
+    const idx = dateToMonthIndex(guessMonthValue, guessYearValue, game.yearRange.min);
+    el.monthSlider.value = clamp(idx, 0, maxMonthIndex(game.yearRange));
+  }
+  updateGuessButtonState();
+}
+function validateMonthYearOnCommit() {
+  const raw = el.monthYearNumber.value.trim();
+  if (raw === '') { el.monthYearError.classList.add('hidden'); return; }
+  if (isCompleteValidYear(raw, game.yearRange.min, game.yearRange.max)) {
+    el.monthYearError.classList.add('hidden');
+  } else {
+    el.monthYearError.textContent = `Enter a complete year between ${game.yearRange.min} and ${game.yearRange.max}.`;
+    el.monthYearError.classList.remove('hidden');
+  }
+}
+el.monthSelect.addEventListener('change', () => { if (roundLocked) return; syncDateControlsFromInputs(); });
+el.monthYearNumber.addEventListener('input', () => { if (roundLocked) return; syncDateControlsFromInputs(); });
+el.monthYearNumber.addEventListener('blur', () => { if (!roundLocked) validateMonthYearOnCommit(); });
+el.monthYearNumber.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !roundLocked) validateMonthYearOnCommit(); });
+
+function formatDistanceStat(effectiveMode, result) {
+  if (effectiveMode === 'world') {
+    el.statDistLabel.textContent = 'Distance off';
+    const km = result.distanceKm;
+    return (km < 10 ? km.toFixed(1) : Math.round(km).toLocaleString()) + ' km';
+  }
+  if (result.realWorldDistance != null) {
+    el.statDistLabel.textContent = 'Distance off (approx.)';
+    const m = result.realWorldDistance;
+    return (m < 10 ? m.toFixed(1) : Math.round(m).toLocaleString()) + ' m';
+  }
+  el.statDistLabel.textContent = 'Map distance off';
+  return (result.errorFraction * 100).toFixed(1) + '% of map';
+}
+
+el.guessBtn.addEventListener('click', () => {
+  if (el.guessBtn.disabled) return;
+  const round = game.rounds[roundIndex];
+  const usedMode = activeCoordMode(round); // lock in the mode active AT submission time
+  roundLocked = true;
+  if (mapViewer) mapViewer.setLocked(true);
+  el.yearSlider.disabled = true;
+  el.yearNumber.disabled = true;
+  el.monthSelect.disabled = true;
+  el.monthYearNumber.disabled = true;
+  el.monthSlider.disabled = true;
+  el.guessBtn.disabled = true;
+  updateAnswerModeToggleUI(); // also disables the mode buttons now that roundLocked is true
+
+  const monthMode = isMonthMode();
+  const dateResult = monthMode
+    ? scoreDate(guessMonthValue, guessYearValue, round.month, round.year, game.scoring.dateMaxErrorMonths)
+    : scoreYear(guessYearValue, round.year, game.scoring.yearMaxErrorYears);
+  const datePoints = monthMode ? dateResult.dateScore : dateResult.yearScore;
+
+  let locResult;
+  let usedFallback = false;
+  let roundMaxPoints = 200;
+  let actualPointToShow = round.answer;
+
+  if (round.mapType === 'world') {
+    locResult = scoreWorldRound(currentGuessAnswer, round.answer, game.scoring.worldMaxErrorKm);
+  } else if (usedMode === 'campus') {
+    locResult = scoreCampusRound(
+      currentGuessAnswer, round.answer,
+      game.campusMap.width, game.campusMap.height,
+      game.scoring.campusMaxErrorFraction,
+      game.scoring.campusRealWorldDiagonalMeters
+    );
+  } else {
+    // Campus round, answered on the world map: score against the fixed
+    // TAU anchor instead of the campus-image fraction, with a penalty.
+    usedFallback = true;
+    roundMaxPoints = 190;
+    actualPointToShow = game.campusWorldAnchor;
+    locResult = scoreCampusRoundWorldFallback(
+      currentGuessAnswer, game.campusWorldAnchor, game.scoring.worldMaxErrorKm, CAMPUS_WORLD_FALLBACK_PENALTY
+    );
+  }
+
+  if (mapViewer) {
+    mapViewer.showActual(actualPointToShow);
+    el.actualLegend.classList.remove('hidden');
+  }
+
+  const roundPoints = locResult.locationScore + datePoints;
+  totalScore += roundPoints;
+  el.scorePill.textContent = `Score: ${totalScore}`;
+
+  el.revealPlaceName.textContent = round.placeName && round.placeName.trim() ? round.placeName : 'Revealed!';
+
+  let guessDateLabel, actualDateLabel;
+  if (monthMode) {
+    guessDateLabel = formatMonthYear(guessMonthValue, guessYearValue);
+    actualDateLabel = formatMonthYear(round.month, round.year);
+    el.statGuessDate.textContent = guessDateLabel;
+    el.statGuessDateBox.classList.remove('hidden');
+    el.statYearLabel.textContent = 'Actual date';
+    el.statYear.textContent = actualDateLabel;
+    el.statYearErrLabel.textContent = 'Date off by';
+    const err = dateResult.monthError;
+    el.statYearErr.textContent = (err + (err === 1 ? ' month' : ' months')) +
+      (err > 0 ? ` (${monthsAsYearsAndMonths(err)})` : '');
+  } else {
+    guessDateLabel = String(guessYearValue);
+    actualDateLabel = String(round.year);
+    el.statGuessDateBox.classList.add('hidden');
+    el.statYearLabel.textContent = 'Actual year';
+    el.statYear.textContent = round.year;
+    el.statYearErrLabel.textContent = 'Year off by';
+    el.statYearErr.textContent = dateResult.yearError + (dateResult.yearError === 1 ? ' yr' : ' yrs');
+  }
+
+  el.statDist.textContent = formatDistanceStat(usedMode, locResult);
+  el.statPoints.textContent = roundPoints + ' / ' + roundMaxPoints;
+  el.revealPenaltyNote.classList.toggle('hidden', !usedFallback);
+  if (round.caption && round.caption.trim()) {
+    el.revealCaption.textContent = round.caption;
+    el.revealCaption.classList.remove('hidden');
+  }
+  el.revealPanel.classList.remove('hidden');
+
+  recap.push({
+    idx: roundIndex,
+    placeName: round.placeName && round.placeName.trim() ? round.placeName : `Round ${roundIndex + 1}`,
+    guessDateLabel,
+    actualDateLabel,
+    points: roundPoints,
+    maxPoints: roundMaxPoints,
+    usedFallback,
+  });
+});
+
+el.nextRoundBtn.addEventListener('click', () => {
+  if (roundIndex + 1 < game.rounds.length) {
+    roundIndex++;
+    loadRound(roundIndex);
+  } else {
+    showFinalScreen();
+  }
+});
+
+function showFinalScreen() {
+  teardownMapViewer();
+  el.playHeader.classList.add('hidden');
+  el.roundScreen.classList.add('hidden');
+  el.finalScreen.classList.remove('hidden');
+  el.finalScoreVal.textContent = totalScore;
+  el.finalMaxVal.textContent = game.rounds.length * 200;
+  el.recapBody.innerHTML = recap.map((r) => `
+    <tr>
+      <td>${r.idx + 1}</td>
+      <td>${escapeHtml(r.placeName)}</td>
+      <td>${escapeHtml(r.guessDateLabel)} / ${escapeHtml(r.actualDateLabel)}</td>
+      <td>${r.points} / ${r.maxPoints}${r.usedFallback ? ' 🌍' : ''}</td>
+    </tr>`).join('');
+}
+
+el.replayBtn.addEventListener('click', () => {
+  el.finalScreen.classList.add('hidden');
+  el.playHeader.classList.remove('hidden');
+  el.roundScreen.classList.remove('hidden');
+  roundIndex = 0;
+  totalScore = 0;
+  recap = [];
+  loadRound(0);
+});
+
+el.backToWelcomeBtn.addEventListener('click', () => {
+  teardownMapViewer();
+  el.finalScreen.classList.add('hidden');
+  el.playHeader.classList.add('hidden');
+  el.roundScreen.classList.add('hidden');
+  el.welcomeScreen.classList.remove('hidden');
+});
+
+// Debug-only accessors (not used by the app itself) so dev tools / test
+// scripts can inspect in-progress state without changing how these
+// variables are declared/scoped for the app's own logic.
+window.__debug = { getGame: () => game, getMapViewer: () => mapViewer };

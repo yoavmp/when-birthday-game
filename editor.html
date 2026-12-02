@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Organizer Editor -- When? Birthday Edition</title>
+<link rel="stylesheet" href="js/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/styles.css?v=20261202b">
+<style>
+  .hidden { display: none !important; }
+  .editor-grid { display: grid; grid-template-columns: 380px 1fr; gap: 1.4em; align-items: start; }
+  @media (max-width: 980px) { .editor-grid { grid-template-columns: 1fr; } }
+  .section-card { margin-bottom: 1.2em; }
+  .inline-row { display:flex; gap:0.6em; align-items:center; flex-wrap:wrap; }
+  .needs-attention { color: var(--danger); font-weight: 700; }
+  .campus-map-preview { width: 100%; max-height: 140px; object-fit: contain; background:#eee; border-radius: 10px; }
+  .range-row { display:flex; align-items:center; gap:0.7em; }
+  .range-row input[type=range] { flex:1; }
+  .range-row .val { width: 4.5em; text-align:right; font-weight:700; }
+  #roundEditorPanel { min-height: 300px; }
+  .empty-hint { color: var(--muted); text-align:center; padding: 3em 1em; }
+  .round-editor-header { display:flex; justify-content:space-between; align-items:center; gap:1em; flex-wrap:wrap; margin-bottom:0.8em; }
+  .round-nav-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 1em;
+    background: #f3edff; border-radius: 12px; padding: 0.6em 0.9em; margin-bottom: 1.2em;
+  }
+  .round-nav-bar .round-nav-label { font-weight: 700; color: #4a2a8a; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="topbar">
+    <div class="brand"><a href="index.html" style="color:inherit; text-decoration:none;"><span class="emoji">🎂</span>When?</a> <small style="opacity:.7;">Organizer Editor</small></div>
+    <div class="inline-row">
+      <button class="btn btn-outline btn-sm" id="newGameBtn">New Game</button>
+      <button class="btn btn-outline btn-sm" id="importBtn">Import File</button>
+      <input type="file" id="importInput" accept="application/json" hidden>
+      <button class="btn btn-teal btn-sm" id="previewBtn">▶ Preview / Play</button>
+      <button class="btn btn-gold" id="exportBtn">⬇ Export Game File</button>
+    </div>
+  </div>
+  <div class="unsaved-banner" id="unsavedBanner">⚠ You have unsaved changes -- export your game file to save it. Nothing is saved automatically.</div>
+
+  <div class="container">
+    <div id="issuesBanner"></div>
+
+    <div class="editor-grid">
+      <div>
+        <div class="card section-card">
+          <h2>Game Settings</h2>
+          <div class="field">
+            <label for="gameTitle">Game title</label>
+            <input type="text" id="gameTitle" maxlength="120">
+          </div>
+          <div class="field">
+            <label for="gameMessage">Birthday message</label>
+            <textarea id="gameMessage" maxlength="400"></textarea>
+          </div>
+          <div class="field two-col">
+            <div>
+              <label for="yearMin">Earliest allowed year</label>
+              <input type="number" id="yearMin">
+            </div>
+            <div>
+              <label for="yearMax">Latest allowed year</label>
+              <input type="number" id="yearMax">
+            </div>
+          </div>
+          <div class="field">
+            <label>Date entry mode</label>
+            <div class="inline-row">
+              <span class="badge" id="dateModeBadge">Month + Year</span>
+              <button class="btn btn-sm btn-outline" id="convertToMonthModeBtn">Convert to Month + Year Mode</button>
+            </div>
+            <div class="hint" id="dateModeHint"></div>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <h2>Scoring Settings</h2>
+          <div class="field">
+            <label>World rounds: distance for 0 points</label>
+            <div class="range-row">
+              <input type="range" id="worldMaxErrorKm" min="50" max="10000" step="50">
+              <span class="val" id="worldMaxErrorKmVal"></span>
+            </div>
+            <div class="hint">A guess this far (km) or farther from the real spot scores 0 location points. Closer scores more, up to 100.</div>
+          </div>
+          <div class="field">
+            <label>Campus rounds: error for 0 points (% of map diagonal)</label>
+            <div class="range-row">
+              <input type="range" id="campusMaxErrorFraction" min="5" max="100" step="1">
+              <span class="val" id="campusMaxErrorFractionVal"></span>
+            </div>
+            <div class="hint">Campus guesses need to be much more precise than world guesses -- this is measured as a % of the campus map's diagonal, not real distance. The default (25%) is calibrated for the bundled Tel Aviv University map -- see README.md if you replace it with a very different image.</div>
+          </div>
+          <div class="field">
+            <label for="campusRealDiag">Optional: campus map diagonal in real meters</label>
+            <input type="number" id="campusRealDiag" min="0" placeholder="Leave blank to keep campus distance unitless">
+            <div class="hint">If set, campus results also show an estimated real-world distance. The default (1200m) is an approximate estimate for the bundled TAU map, not a survey measurement -- leave blank (or clear it) if your replacement map image isn't geographically accurate at all.</div>
+          </div>
+          <div class="field" id="yearScoringField">
+            <label>Year error for 0 points</label>
+            <div class="range-row">
+              <input type="range" id="yearMaxErrorYears" min="1" max="100" step="1">
+              <span class="val" id="yearMaxErrorYearsVal"></span>
+            </div>
+            <div class="hint">A guess this many years off (or more) scores 0 date points.</div>
+          </div>
+          <div class="field" id="dateScoringField">
+            <label>Date error for 0 points (months)</label>
+            <div class="range-row">
+              <input type="range" id="dateMaxErrorMonths" min="1" max="155" step="1">
+              <span class="val" id="dateMaxErrorMonthsVal"></span>
+            </div>
+            <div class="hint">A guess this many calendar months off (or more) scores 0 date points. The default (155) is the full span of the allowed date range, so only a guess at the opposite end scores 0.</div>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <h2>Campus Map</h2>
+          <div id="campusMapInfo"></div>
+          <img id="campusMapPreviewImg" class="campus-map-preview" style="display:none;">
+          <div class="field" style="margin-top:0.8em;">
+            <label for="campusMapInput">Upload campus map image (replace default)</label>
+            <input type="file" id="campusMapInput" accept="image/*">
+            <div class="hint">A zoomable image (doesn't need to be geographically accurate) that campus rounds use. Defaults to the Tel Aviv University map in <code>maps/</code>. During play, campus rounds also let players answer on the world map instead (against TAU's general location) for a 10-point penalty -- see README.md.</div>
+          </div>
+        </div>
+
+        <div class="card section-card">
+          <h2>Rounds</h2>
+          <div class="inline-row" style="margin-bottom:0.6em;">
+            <button class="btn btn-sm" id="addPhotosBtn">+ Add Photos</button>
+            <input type="file" id="addPhotosInput" accept="image/*" multiple hidden>
+            <button class="btn btn-outline btn-sm" id="shuffleRoundsBtn">🔀 Shuffle Order</button>
+          </div>
+          <div class="hint" id="roundCountHint"></div>
+          <div class="round-list" id="roundList"></div>
+        </div>
+      </div>
+
+      <div class="card" id="roundEditorPanel">
+        <div id="roundEditorContent"><div class="empty-hint">Select a round on the left to edit its photo, map pin, date, and caption. Or click "+ Add Photos" to add new rounds.</div></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer-note">Launch instructions and scoring formulas are in README.md.</div>
+</div>
+
+<div class="modal-backdrop" id="imgModal" hidden>
+  <button class="modal-close" id="imgModalClose">&times;</button>
+  <img class="modal-img" id="imgModalImg">
+</div>
+<div class="loading-overlay" id="loadingOverlay" hidden>Working...</div>
+
+<script src="js/leaflet/leaflet.js"></script>
+<script src="js/utils.js?v=20261202b"></script>
+<script src="js/placeholders.js?v=20261202b"></script>
+<script src="js/storage.js?v=20261202b"></script>
+<script src="js/scoring.js?v=20261202b"></script>
+<script src="js/map-world.js?v=20261202b"></script>
+<script src="js/map-campus.js?v=20261202b"></script>
+<script src="js/autosave.js?v=20261202b"></script>
+<script src="js/editor.js?v=20261202b"></script>
+</body>
+</html>
