@@ -7,23 +7,27 @@ const GAME_SCHEMA_VERSION = 1;
 // Default allowed year range for a brand-new game.
 const DEFAULT_YEAR_RANGE = { min: 2014, max: 2026 };
 
-// Tel Aviv University, Israel -- the predefined world-map coordinate used
-// as the "actual answer" whenever a player answers a campus round on the
-// world map instead of the custom campus map (see scoring.js /
-// scoreCampusRoundWorldFallback). One fixed coordinate is used for every
-// campus round in the game, rather than a per-round value, since the
-// fallback is meant to represent "the campus as a whole", not any single
-// building. 32.1133N, 34.8043E is the commonly cited coordinate for TAU's
-// central campus (near Entin Square), sourced from general geographic
-// knowledge rather than survey-grade GPS -- it's precise enough for a
-// "how close to campus were you" fallback score.
+// Tel Aviv University, Israel -- the fixed world-map coordinate that stands
+// in for "the campus" whenever a round is answered on a different map type
+// than its correct answer was set on (see scoring.js /
+// scoreWorldDistanceWithPenalty). Used both ways: a world-map guess on a
+// campus-answer round is scored against this point, and a campus-map guess
+// on a world-answer round has the *actual* answer scored against this
+// point instead (a campus-image click never maps to real latitude/
+// longitude -- see README.md). One fixed coordinate is used for every
+// round in the game, rather than a per-round value, since it's meant to
+// represent "the campus as a whole", not any single building. 32.1133N,
+// 34.8043E is the commonly cited coordinate for TAU's central campus (near
+// Entin Square), sourced from general geographic knowledge rather than
+// survey-grade GPS -- it's precise enough for a "how close to campus were
+// you" fallback score.
 function defaultCampusWorldAnchor() {
   return { lat: 32.1133, lng: 34.8043, label: 'Tel Aviv University, Israel' };
 }
 
-// Points subtracted from a campus round's location score when the player
-// answers on the world map instead of the custom campus map.
-const CAMPUS_WORLD_FALLBACK_PENALTY = 10;
+// Points subtracted from the location score whenever a round is answered
+// on a different map type than its correct answer was set on.
+const WRONG_MAP_PENALTY = 10;
 
 // Default zero-point thresholds for the two date-scoring modes: half of the
 // allowed year span, so a guess exactly at the midpoint of the error range
@@ -148,7 +152,11 @@ function createPlaceholderGame() {
   return game;
 }
 
-/** Is this round fully playable (has a photo, a located answer, and a valid date)? */
+/** Is this round fully playable (has a photo, a located answer, and a valid date)?
+ *  Whether the game as a whole has a campus map uploaded is checked once at
+ *  the game level (see gameIssues) rather than per round, since every round
+ *  -- regardless of its own correct-answer map type -- can be answered on
+ *  the campus map during play. */
 function roundIssues(game, round) {
   const issues = [];
   if (!round.photo || !round.photo.dataUrl) issues.push('missing photo');
@@ -157,7 +165,6 @@ function roundIssues(game, round) {
       issues.push('missing location');
     }
   } else if (round.mapType === 'campus') {
-    if (!game.campusMap || !game.campusMap.dataUrl) issues.push('no campus map uploaded');
     if (!round.answer || typeof round.answer.x !== 'number' || typeof round.answer.y !== 'number') {
       issues.push('missing location');
     }
@@ -190,6 +197,13 @@ function roundIssues(game, round) {
 function gameIssues(game) {
   const issues = [];
   if (!game.rounds || game.rounds.length === 0) issues.push('no rounds yet');
+  // Every round can be answered on the campus map during play (even a round
+  // whose own correct answer is a world location), so a campus map image is
+  // required for any game with rounds -- not just games containing a
+  // campus-answer round.
+  if (game.rounds && game.rounds.length > 0 && (!game.campusMap || !game.campusMap.dataUrl)) {
+    issues.push('no campus map uploaded -- every round can be answered on the campus map during play, so one is required');
+  }
   (game.rounds || []).forEach((r, i) => {
     const ri = roundIssues(game, r);
     if (ri.length) issues.push(`Round ${i + 1}: ${ri.join(', ')}`);

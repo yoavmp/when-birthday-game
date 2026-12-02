@@ -236,6 +236,7 @@ el.campusMapInput.addEventListener('change', async () => {
     game.campusMap = { dataUrl, name: file.name, width: dims.width, height: dims.height };
     markDirty();
     renderCampusMapInfo();
+    renderIssuesAndCounts();
     if (selectedRoundId) {
       const r = game.rounds.find((x) => x.id === selectedRoundId);
       if (r && r.mapType === 'campus') renderRoundEditor(r.id);
@@ -572,11 +573,12 @@ function renderRoundEditor(roundId) {
       </div>
       <div>
         <div class="field">
-          <label>Map type</label>
+          <label>Correct answer's map type</label>
           <div class="inline-row">
             <button class="btn btn-sm ${round.mapType === 'world' ? '' : 'btn-outline'}" id="reMapWorldBtn">🌍 World Map</button>
             <button class="btn btn-sm ${round.mapType === 'campus' ? '' : 'btn-outline'}" id="reMapCampusBtn">🏫 Campus Map</button>
           </div>
+          <div class="hint">Players can answer every round on either map during play (it starts on the World Map); this only sets where the correct pin actually is.</div>
         </div>
         ${dateFieldHtml(round)}
         <div class="field">

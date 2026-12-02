@@ -29,8 +29,11 @@ makes is fetching world-map tiles from OpenStreetMap.
    correct pin, enter the correct month + year, and optionally a place name
    and a reveal caption shown after guessing. Replace/remove photos,
    reorder, or shuffle at any time.
-4. If you want campus/venue rounds, upload your own map image under
-   "Campus Map" -- none is included by default.
+4. Upload a campus/venue map image under "Campus Map" -- none is included
+   by default, but one is required for every game: players can answer
+   *any* round on either map during play, not just rounds whose correct
+   answer is set there, so the editor flags a missing campus map as a
+   setup issue even for an all-world-locations game.
 5. Click **Export Game File** to download the complete, self-contained
    `.json` file (it embeds every photo and the campus map as base64, so
    it's the only file you need to keep or share). You can export an
@@ -64,11 +67,17 @@ share the new file (or re-import it yourself before starting).
   The reveal screen and the final recap table both show these two
   component scores separately (**Location score: X / 100**, **Time
   score: Y / 100**) alongside the combined **Round total**.
-- Campus rounds can also be answered on the world map instead, scored
-  against a fixed anchor coordinate you can see in the editor, with a
-  10-point penalty -- the Location score is still shown out of 100 (e.g.
-  "90 / 100"), with a note explaining the lowered 90-point ceiling (max
-  round total 190 that way).
+- Every round starts on the World Map and offers a neutral toggle to
+  switch to the Campus Map (and back) at any time before guessing --
+  nothing before you guess hints at which map actually holds the correct
+  answer. Answering on the "wrong" map type (relative to how the
+  organizer set that round's correct answer) is scored against a fixed
+  anchor coordinate (Tel Aviv University) you can see in the editor, with
+  a 10-point penalty: a campus-image click is never treated as real
+  latitude/longitude, so a wrong-map guess always reduces to "how close is
+  the real-world point involved to TAU?" The Location score is still shown
+  out of 100 (e.g. "90 / 100"), with a note revealed after guessing that
+  explains the lowered 90-point ceiling (max round total 190 that way).
 - Date score: `round(100 * max(0, 1 - monthError / maxErrorMonths))`,
   `monthError` = the absolute difference in calendar months. The default
   `maxErrorMonths` (and its year-only-mode equivalent) is **half of the

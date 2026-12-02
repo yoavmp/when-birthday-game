@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Organizer Editor -- When? Birthday Edition</title>
 <link rel="stylesheet" href="js/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css?v=20261202d">
+<link rel="stylesheet" href="css/styles.css?v=20261202e">
 <style>
   .hidden { display: none !important; }
   .editor-grid { display: grid; grid-template-columns: 380px 1fr; gap: 1.4em; align-items: start; }
@@ -131,7 +131,7 @@
           <div class="field" style="margin-top:0.8em;">
             <label for="campusMapInput">Upload campus map image (replace default)</label>
             <input type="file" id="campusMapInput" accept="image/*">
-            <div class="hint">A zoomable image (doesn't need to be geographically accurate) that campus rounds use. Defaults to the Tel Aviv University map in <code>maps/</code>. During play, campus rounds also let players answer on the world map instead (against TAU's general location) for a 10-point penalty -- see README.md.</div>
+            <div class="hint">A zoomable image (doesn't need to be geographically accurate) that every round can be answered on during play -- not just rounds whose correct answer is set here. Required for the game to be playable, even if every round's correct answer is a world location. Defaults to the Tel Aviv University map in <code>maps/</code>. Answering on the "wrong" map type (world vs. campus) scores against TAU's general location with a 10-point penalty -- see README.md.</div>
           </div>
         </div>
 
@@ -169,14 +169,14 @@
 <div class="loading-overlay" id="loadingOverlay" hidden>Working...</div>
 
 <script src="js/leaflet/leaflet.js"></script>
-<script src="js/utils.js?v=20261202d"></script>
-<script src="js/placeholders.js?v=20261202d"></script>
-<script src="js/storage.js?v=20261202d"></script>
-<script src="js/scoring.js?v=20261202d"></script>
-<script src="js/image-viewer.js?v=20261202d"></script>
-<script src="js/map-world.js?v=20261202d"></script>
-<script src="js/map-campus.js?v=20261202d"></script>
-<script src="js/autosave.js?v=20261202d"></script>
-<script src="js/editor.js?v=20261202d"></script>
+<script src="js/utils.js?v=20261202e"></script>
+<script src="js/placeholders.js?v=20261202e"></script>
+<script src="js/storage.js?v=20261202e"></script>
+<script src="js/scoring.js?v=20261202e"></script>
+<script src="js/image-viewer.js?v=20261202e"></script>
+<script src="js/map-world.js?v=20261202e"></script>
+<script src="js/map-campus.js?v=20261202e"></script>
+<script src="js/autosave.js?v=20261202e"></script>
+<script src="js/editor.js?v=20261202e"></script>
 </body>
 </html>

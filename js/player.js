@@ -18,18 +18,16 @@ let roundLocked = false;
 function isMonthMode() { return game && game.dateMode === DATE_MODE_MONTH_YEAR; }
 function dateChosen() { return isMonthMode() ? (monthChosen && yearChosen) : yearChosen; }
 
-// For campus rounds only: which coordinate system the player is currently
-// answering in. Defaults to 'campus' every round. The two guesses are kept
-// in separate slots so switching back and forth never converts/carries a
-// pin from one coordinate system into the other -- only the slot matching
-// the mode active at submission time is scored.
-let answerMode = 'campus';
+// Every round offers both map types, regardless of which one the round's
+// correct answer is set on -- the organizer's correct-answer map type is
+// never revealed before the player submits a guess. Every round starts on
+// the World Map. The two guesses are kept in separate slots so switching
+// back and forth never converts/carries a pin from one coordinate system
+// into the other -- only the slot matching the mode active at submission
+// time is scored.
+let answerMode = 'world';
 let campusModeGuess = null;
 let worldModeGuess = null;
-
-function activeCoordMode(round) {
-  return round.mapType === 'campus' ? answerMode : 'world';
-}
 
 const $ = (sel) => document.querySelector(sel);
 const el = {
@@ -55,7 +53,7 @@ const el = {
   answerModeToggle: $('#answerModeToggle'),
   modeCampusBtn: $('#modeCampusBtn'),
   modeWorldBtn: $('#modeWorldBtn'),
-  worldPenaltyNote: $('#worldPenaltyNote'),
+  revealMapTypeNote: $('#revealMapTypeNote'),
   revealPenaltyNote: $('#revealPenaltyNote'),
   mapPanel: $('#mapPanel'),
   actualLegend: $('#actualLegend'),
@@ -214,12 +212,17 @@ function teardownMapViewer() {
   mapViewer = null;
 }
 
-function mountMapForRound(round) {
+// Mounts whichever map the player currently has selected (answerMode) --
+// this is completely independent of the round's own correct-answer map
+// type, which is never consulted here and never shown before a guess is
+// submitted. Both world and campus views always start neutral (the world
+// map's default global view, or the campus map fitted to its full extent)
+// -- never centered or zoomed based on the hidden answer.
+function mountMapForRound() {
   teardownMapViewer();
   el.mapPanel.innerHTML = '';
-  const mode = activeCoordMode(round);
 
-  if (mode === 'world') {
+  if (answerMode === 'world') {
     currentGuessAnswer = worldModeGuess;
     mapViewer = new WorldMapViewer(el.mapPanel, {
       onPick: (latlng) => { if (roundLocked) return; worldModeGuess = latlng; currentGuessAnswer = latlng; updateGuessButtonState(); },
@@ -228,7 +231,7 @@ function mountMapForRound(round) {
     if (worldModeGuess) mapViewer.setGuess(worldModeGuess);
   } else {
     if (!game.campusMap || !game.campusMap.dataUrl) {
-      el.mapPanel.innerHTML = '<div class="empty-hint" style="color:#fff; padding:2em; text-align:center;">This round needs a campus map, but none is set in this game file.</div>';
+      el.mapPanel.innerHTML = '<div class="empty-hint" style="color:#fff; padding:2em; text-align:center;">This game has no campus map uploaded.</div>';
       currentGuessAnswer = null;
       return;
     }
@@ -243,24 +246,26 @@ function mountMapForRound(round) {
   if (mapViewer) mapViewer.setLocked(roundLocked);
 }
 
+// Both buttons are neutral -- neither label nor styling ever hints at which
+// map type holds the correct answer. Only which one is CURRENTLY SELECTED
+// is shown (solid vs outline).
 function updateAnswerModeToggleUI() {
   el.modeCampusBtn.classList.toggle('btn-outline', answerMode !== 'campus');
   el.modeWorldBtn.classList.toggle('btn-outline', answerMode !== 'world');
-  el.worldPenaltyNote.classList.toggle('hidden', answerMode !== 'world');
   el.modeCampusBtn.disabled = roundLocked;
   el.modeWorldBtn.disabled = roundLocked;
 }
 
-function switchAnswerMode(round, mode) {
+function switchAnswerMode(mode) {
   if (roundLocked || answerMode === mode) return;
   answerMode = mode;
   updateAnswerModeToggleUI();
-  mountMapForRound(round);
+  mountMapForRound();
   updateGuessButtonState();
 }
 
-el.modeCampusBtn.addEventListener('click', () => switchAnswerMode(game.rounds[roundIndex], 'campus'));
-el.modeWorldBtn.addEventListener('click', () => switchAnswerMode(game.rounds[roundIndex], 'world'));
+el.modeCampusBtn.addEventListener('click', () => switchAnswerMode('campus'));
+el.modeWorldBtn.addEventListener('click', () => switchAnswerMode('world'));
 
 function loadRound(i) {
   const round = game.rounds[i];
@@ -270,18 +275,16 @@ function loadRound(i) {
   guessYearValue = null;
   monthChosen = false;
   guessMonthValue = null;
-  answerMode = 'campus';
+  // Every round starts on the World Map, regardless of which map type this
+  // round's correct answer happens to be set on -- that stays hidden until
+  // the reveal, after Guess! is clicked.
+  answerMode = 'world';
   campusModeGuess = null;
   worldModeGuess = null;
-
-  if (round.mapType === 'campus') {
-    el.answerModeToggle.classList.remove('hidden');
-    updateAnswerModeToggleUI();
-  } else {
-    el.answerModeToggle.classList.add('hidden');
-    el.worldPenaltyNote.classList.add('hidden');
-  }
+  updateAnswerModeToggleUI();
+  el.revealMapTypeNote.textContent = '';
   el.revealPenaltyNote.classList.add('hidden');
+  el.revealPenaltyNote.textContent = '';
 
   el.roundPill.textContent = `Round ${i + 1} of ${game.rounds.length}`;
   el.scorePill.textContent = `Score: ${totalScore}`;
@@ -338,7 +341,7 @@ function loadRound(i) {
     el.yearOnlyError.textContent = '';
   }
 
-  mountMapForRound(round);
+  mountMapForRound();
   updateGuessButtonState();
 }
 
@@ -468,10 +471,12 @@ function formatDistanceStat(effectiveMode, result) {
   return (result.errorFraction * 100).toFixed(1) + '% of map';
 }
 
+function mapTypeLabel(type) { return type === 'world' ? '🌍 World Map' : '🏫 Campus Map'; }
+
 el.guessBtn.addEventListener('click', () => {
   if (el.guessBtn.disabled) return;
   const round = game.rounds[roundIndex];
-  const usedMode = activeCoordMode(round); // lock in the mode active AT submission time
+  const usedMode = answerMode; // lock in the map the player had selected AT submission time
   roundLocked = true;
   if (mapViewer) mapViewer.setLocked(true);
   el.yearSlider.disabled = true;
@@ -488,34 +493,81 @@ el.guessBtn.addEventListener('click', () => {
     : scoreYear(guessYearValue, round.year, game.scoring.yearMaxErrorYears);
   const datePoints = monthMode ? dateResult.dateScore : dateResult.yearScore;
 
+  // Four cases, matching the correct answer's map type against the one the
+  // player actually submitted on:
+  const mapsMatch = usedMode === round.mapType;
   let locResult;
-  let usedFallback = false;
+  let usedFallback = false; // true for either wrong-map case
   let roundMaxPoints = 200;
-  let actualPointToShow = round.answer;
+  // How the reveal map should be illustrated: which viewer to show it on,
+  // and what "guess"/"actual" pins to put on it. For a map-type mismatch
+  // this is always a WORLD map illustration (TAU vs. the one real-world
+  // point involved), regardless of which map the player answered on --
+  // campus-image pixels are never treated as real coordinates.
+  let revealViewerMode = usedMode;
+  let revealGuessPoint = currentGuessAnswer;
+  let revealActualPoint = round.answer;
 
-  if (round.mapType === 'world') {
+  if (mapsMatch && round.mapType === 'world') {
     locResult = scoreWorldRound(currentGuessAnswer, round.answer, game.scoring.worldMaxErrorKm);
-  } else if (usedMode === 'campus') {
+  } else if (mapsMatch && round.mapType === 'campus') {
     locResult = scoreCampusRound(
       currentGuessAnswer, round.answer,
       game.campusMap.width, game.campusMap.height,
       game.scoring.campusMaxErrorFraction,
       game.scoring.campusRealWorldDiagonalMeters
     );
-  } else {
-    // Campus round, answered on the world map: score against the fixed
-    // TAU anchor instead of the campus-image fraction, with a penalty.
+  } else if (round.mapType === 'campus' && usedMode === 'world') {
+    // Correct answer is on the campus map, but the player submitted a
+    // world-map guess: score that guess against the fixed TAU anchor.
     usedFallback = true;
     roundMaxPoints = 190;
-    actualPointToShow = game.campusWorldAnchor;
-    locResult = scoreCampusRoundWorldFallback(
-      currentGuessAnswer, game.campusWorldAnchor, game.scoring.worldMaxErrorKm, CAMPUS_WORLD_FALLBACK_PENALTY
+    locResult = scoreWorldDistanceWithPenalty(
+      currentGuessAnswer, game.campusWorldAnchor, game.scoring.worldMaxErrorKm, WRONG_MAP_PENALTY
     );
+    revealViewerMode = 'world';
+    revealGuessPoint = currentGuessAnswer;
+    revealActualPoint = game.campusWorldAnchor;
+  } else {
+    // Correct answer is a world location, but the player submitted a
+    // campus-map guess: the campus pixel the player clicked is never
+    // treated as a real coordinate -- instead, score how close the ACTUAL
+    // world answer is to the fixed TAU anchor (what a campus-map guess
+    // represents geographically), with the same penalty.
+    usedFallback = true;
+    roundMaxPoints = 190;
+    locResult = scoreWorldDistanceWithPenalty(
+      round.answer, game.campusWorldAnchor, game.scoring.worldMaxErrorKm, WRONG_MAP_PENALTY
+    );
+    revealViewerMode = 'world';
+    revealGuessPoint = game.campusWorldAnchor;
+    revealActualPoint = round.answer;
   }
 
+  // Illustrate the reveal on the appropriate map: matched cases keep
+  // showing whichever viewer is already mounted; mismatched cases always
+  // switch to the world map (re-mounting it if the player had been on the
+  // campus map) to show TAU against the one real-world point involved.
+  if (revealViewerMode !== usedMode) {
+    teardownMapViewer();
+    el.mapPanel.innerHTML = '';
+    mapViewer = new WorldMapViewer(el.mapPanel, {});
+    mapViewer.setLocked(true);
+  }
   if (mapViewer) {
-    mapViewer.showActual(actualPointToShow);
+    if (revealViewerMode === 'world') mapViewer.setGuess(revealGuessPoint);
+    mapViewer.showActual(revealActualPoint);
     el.actualLegend.classList.remove('hidden');
+  }
+
+  el.revealMapTypeNote.textContent = `Correct map type: ${mapTypeLabel(round.mapType)}`;
+  if (usedFallback) {
+    el.revealPenaltyNote.textContent = round.mapType === 'campus'
+      ? '🌍 You answered on the World Map, but this round’s correct answer was on the Campus Map -- scored against Tel Aviv University’s general location. −10 points; maximum 90/100.'
+      : '🏫 You answered on the Campus Map, but this round’s correct answer was a world location -- a campus-map guess is scored as "near Tel Aviv University" against the actual spot. −10 points; maximum 90/100.';
+    el.revealPenaltyNote.classList.remove('hidden');
+  } else {
+    el.revealPenaltyNote.classList.add('hidden');
   }
 
   const roundPoints = locResult.locationScore + datePoints;
@@ -549,18 +601,19 @@ el.guessBtn.addEventListener('click', () => {
     el.statYearErr.textContent = dateResult.yearError + (dateResult.yearError === 1 ? ' yr' : ' yrs');
   }
 
-  // Location score is always shown out of 100 -- the world-map fallback's
+  // Location score is always shown out of 100 -- a wrong-map guess's
   // 10-point penalty is already baked into locResult.locationScore (see
-  // scoreCampusRoundWorldFallback in scoring.js), so a perfect fallback
+  // scoreWorldDistanceWithPenalty in scoring.js), so a perfect fallback
   // guess reads "90 / 100" here rather than getting a different
   // denominator or having the penalty subtracted again. revealPenaltyNote
-  // (below) explains the 90/100 ceiling; roundMaxPoints (190 for a
-  // fallback round) only affects the combined Round total, not this box.
-  el.statDist.textContent = formatDistanceStat(usedMode, locResult);
+  // (above) explains the 90/100 ceiling; roundMaxPoints (190 for a
+  // mismatched round) only affects the combined Round total, not this box.
+  // Either wrong-map case is always a km-based world distance (to TAU),
+  // regardless of which map the player happened to submit on.
+  el.statDist.textContent = formatDistanceStat(usedFallback ? 'world' : usedMode, locResult);
   el.statLocScore.textContent = locResult.locationScore + ' / 100';
   el.statTimeScore.textContent = datePoints + ' / 100';
   el.statPoints.textContent = roundPoints + ' / ' + roundMaxPoints;
-  el.revealPenaltyNote.classList.toggle('hidden', !usedFallback);
   if (round.caption && round.caption.trim()) {
     el.revealCaption.textContent = round.caption;
     el.revealCaption.classList.remove('hidden');

@@ -74,15 +74,24 @@ function scoreDate(guessMonth, guessYear, actualMonth, actualYear, maxErrorMonth
 }
 
 /**
- * Scores a campus round that was answered on the WORLD map instead of the
- * custom campus map: the guess is compared against the game's fixed
- * campusWorldAnchor (Tel Aviv University's general location) using the
- * normal world distance formula, then a flat penalty is subtracted from
- * the location score (never below 0). A perfect guess therefore scores
- * 100 - penalty (90 with the default 10-point penalty) instead of 100.
+ * Scores a round that was answered on a DIFFERENT map type than its correct
+ * answer was set on. Since a campus-image click never maps to real
+ * latitude/longitude, both wrong-map directions reduce to the same
+ * computation: the normal world-distance formula between two real-world
+ * points, with a flat penalty subtracted from the location score afterward
+ * (never below 0):
+ *   - correct=campus, submitted=world: pointA = the player's world-map
+ *     guess, pointB = the game's fixed campusWorldAnchor (TAU).
+ *   - correct=world, submitted=campus: pointA = the round's actual world
+ *     answer, pointB = campusWorldAnchor. The player's campus-image guess
+ *     pixel is never used here -- any campus-map pin represents "near TAU"
+ *     for scoring purposes, not a specific invented coordinate.
+ * A perfect (zero-distance) result therefore scores 100 - penalty (90 with
+ * the default 10-point penalty) instead of 100, and the penalty is applied
+ * exactly once.
  */
-function scoreCampusRoundWorldFallback(guessLatLng, anchorLatLng, maxErrorKm, penalty) {
-  const base = scoreWorldRound(guessLatLng, anchorLatLng, maxErrorKm);
+function scoreWorldDistanceWithPenalty(pointA, pointB, maxErrorKm, penalty) {
+  const base = scoreWorldRound(pointA, pointB, maxErrorKm);
   return {
     distanceKm: base.distanceKm,
     rawLocationScore: base.locationScore,

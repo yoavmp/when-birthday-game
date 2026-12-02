@@ -361,6 +361,7 @@ textarea { resize: vertical; min-height: 4.5em; }
 }
 .stat-box .l { font-size: 0.82rem; color: var(--muted); }
 .caption-box { font-size: 1.15rem; font-style: italic; background: rgba(0,0,0,0.2); border-radius: 12px; padding: 0.9em 1.1em; margin: 0.9em 0 1.1em; }
+.reveal-map-type-note { color: var(--muted); font-size: 0.95rem; font-weight: 700; margin: 0 0 0.6em; }
 
 .round-total-box {
   display: flex; align-items: baseline; justify-content: center; gap: 0.6em; flex-wrap: wrap;
