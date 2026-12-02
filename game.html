@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play -- When? Birthday Edition</title>
 <link rel="stylesheet" href="js/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css?v=20261202c">
+<link rel="stylesheet" href="css/styles.css?v=20261202d">
 <style>
   .hidden { display: none !important; }
   .import-row { display:flex; flex-direction:column; gap:0.8em; align-items:center; margin-top:1em; }
@@ -111,24 +111,27 @@
         <div class="guess-row">
           <button class="btn btn-gold btn-big" id="guessBtn" disabled>Guess!</button>
         </div>
+      </div>
+    </div>
 
-        <div class="reveal-panel hidden" id="revealPanel">
-          <h2 id="revealPlaceName">Revealed!</h2>
-          <div class="reveal-grid">
-            <div class="stat-box hidden" id="statGuessDateBox"><span class="n" id="statGuessDate"></span><span class="l">Your guess</span></div>
-            <div class="stat-box"><span class="n" id="statYear"></span><span class="l" id="statYearLabel">Actual year</span></div>
-            <div class="stat-box"><span class="n" id="statYearErr"></span><span class="l" id="statYearErrLabel">Year off by</span></div>
-            <div class="stat-box"><span class="n" id="statDist"></span><span class="l">Distance off</span></div>
-            <div class="stat-box"><span class="n" id="statLocScore"></span><span class="l">Location score</span></div>
-            <div class="stat-box"><span class="n" id="statTimeScore"></span><span class="l">Time score</span></div>
-            <div class="stat-box"><span class="n" id="statPoints"></span><span class="l">Round total</span></div>
-          </div>
-          <div class="hint error-text hidden" id="revealPenaltyNote">🌍 World-map fallback: −10 points; maximum 90/100. (Scored against Tel Aviv University's general location, with the 10-point penalty already applied once above.)</div>
-          <div class="caption-box hidden" id="revealCaption"></div>
-          <div class="guess-row">
-            <button class="btn btn-pink btn-big" id="nextRoundBtn">Next Round ▶</button>
-          </div>
-        </div>
+    <div class="reveal-panel hidden" id="revealPanel">
+      <h2 id="revealPlaceName">Revealed!</h2>
+      <div class="caption-box hidden" id="revealCaption"></div>
+      <div class="reveal-grid">
+        <div class="stat-box hidden" id="statGuessDateBox"><span class="n" id="statGuessDate"></span><span class="l">Your guess</span></div>
+        <div class="stat-box"><span class="n" id="statYear"></span><span class="l" id="statYearLabel">Actual year</span></div>
+        <div class="stat-box"><span class="n" id="statYearErr"></span><span class="l" id="statYearErrLabel">Year off by</span></div>
+        <div class="stat-box"><span class="n" id="statDist"></span><span class="l">Distance off</span></div>
+        <div class="stat-box"><span class="n" id="statLocScore"></span><span class="l">Location score</span></div>
+        <div class="stat-box"><span class="n" id="statTimeScore"></span><span class="l">Time score</span></div>
+      </div>
+      <div class="hint error-text hidden" id="revealPenaltyNote">🌍 World-map fallback: −10 points; maximum 90/100. (Scored against Tel Aviv University's general location, with the 10-point penalty already applied once above.)</div>
+      <div class="round-total-box">
+        <span class="rt-label">Round total</span>
+        <span class="rt-value" id="statPoints"></span>
+      </div>
+      <div class="guess-row">
+        <button class="btn btn-pink btn-big" id="nextRoundBtn">Next Round ▶</button>
       </div>
     </div>
   </div>
@@ -154,18 +157,26 @@
 </div>
 
 <div class="modal-backdrop" id="imgModal" hidden>
-  <button class="modal-close" id="imgModalClose">&times;</button>
-  <img class="modal-img" id="imgModalImg">
+  <button class="modal-close" id="imgModalClose" title="Close (Esc)">&times;</button>
+  <div class="modal-zoom-stage" id="imgModalStage">
+    <img class="modal-img" id="imgModalImg" draggable="false" alt="Enlarged photo">
+  </div>
+  <div class="modal-zoom-controls">
+    <button class="zoom-btn" id="imgZoomOutBtn" type="button" title="Zoom out">−</button>
+    <button class="zoom-btn" id="imgZoomResetBtn" type="button" title="Reset / fit">⤢</button>
+    <button class="zoom-btn" id="imgZoomInBtn" type="button" title="Zoom in">+</button>
+  </div>
 </div>
 <div class="loading-overlay" id="loadingOverlay" hidden>Loading game...</div>
 
 <script src="js/leaflet/leaflet.js"></script>
-<script src="js/utils.js?v=20261202c"></script>
-<script src="js/placeholders.js?v=20261202c"></script>
-<script src="js/storage.js?v=20261202c"></script>
-<script src="js/scoring.js?v=20261202c"></script>
-<script src="js/map-world.js?v=20261202c"></script>
-<script src="js/map-campus.js?v=20261202c"></script>
-<script src="js/player.js?v=20261202c"></script>
+<script src="js/utils.js?v=20261202d"></script>
+<script src="js/placeholders.js?v=20261202d"></script>
+<script src="js/storage.js?v=20261202d"></script>
+<script src="js/scoring.js?v=20261202d"></script>
+<script src="js/image-viewer.js?v=20261202d"></script>
+<script src="js/map-world.js?v=20261202d"></script>
+<script src="js/map-campus.js?v=20261202d"></script>
+<script src="js/player.js?v=20261202d"></script>
 </body>
 </html>

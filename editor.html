@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Organizer Editor -- When? Birthday Edition</title>
 <link rel="stylesheet" href="js/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css?v=20261202c">
+<link rel="stylesheet" href="css/styles.css?v=20261202d">
 <style>
   .hidden { display: none !important; }
   .editor-grid { display: grid; grid-template-columns: 380px 1fr; gap: 1.4em; align-items: start; }
@@ -156,19 +156,27 @@
 </div>
 
 <div class="modal-backdrop" id="imgModal" hidden>
-  <button class="modal-close" id="imgModalClose">&times;</button>
-  <img class="modal-img" id="imgModalImg">
+  <button class="modal-close" id="imgModalClose" title="Close (Esc)">&times;</button>
+  <div class="modal-zoom-stage" id="imgModalStage">
+    <img class="modal-img" id="imgModalImg" draggable="false" alt="Enlarged photo">
+  </div>
+  <div class="modal-zoom-controls">
+    <button class="zoom-btn" id="imgZoomOutBtn" type="button" title="Zoom out">−</button>
+    <button class="zoom-btn" id="imgZoomResetBtn" type="button" title="Reset / fit">⤢</button>
+    <button class="zoom-btn" id="imgZoomInBtn" type="button" title="Zoom in">+</button>
+  </div>
 </div>
 <div class="loading-overlay" id="loadingOverlay" hidden>Working...</div>
 
 <script src="js/leaflet/leaflet.js"></script>
-<script src="js/utils.js?v=20261202c"></script>
-<script src="js/placeholders.js?v=20261202c"></script>
-<script src="js/storage.js?v=20261202c"></script>
-<script src="js/scoring.js?v=20261202c"></script>
-<script src="js/map-world.js?v=20261202c"></script>
-<script src="js/map-campus.js?v=20261202c"></script>
-<script src="js/autosave.js?v=20261202c"></script>
-<script src="js/editor.js?v=20261202c"></script>
+<script src="js/utils.js?v=20261202d"></script>
+<script src="js/placeholders.js?v=20261202d"></script>
+<script src="js/storage.js?v=20261202d"></script>
+<script src="js/scoring.js?v=20261202d"></script>
+<script src="js/image-viewer.js?v=20261202d"></script>
+<script src="js/map-world.js?v=20261202d"></script>
+<script src="js/map-campus.js?v=20261202d"></script>
+<script src="js/autosave.js?v=20261202d"></script>
+<script src="js/editor.js?v=20261202d"></script>
 </body>
 </html>

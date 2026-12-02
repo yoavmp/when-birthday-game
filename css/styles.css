@@ -260,17 +260,39 @@ textarea { resize: vertical; min-height: 4.5em; }
 .map-legend .dot-guess { background: #2f80ff; }
 .map-legend .dot-actual { background: #ff3d3d; }
 
-/* ---------------- Modal ---------------- */
+/* ---------------- Modal / zoomable photo viewer ---------------- */
 .modal-backdrop {
   position: fixed; inset: 0; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center;
   z-index: 1000; padding: 2em;
 }
 .modal-backdrop[hidden] { display: none; }
-.modal-img { max-width: 94vw; max-height: 90vh; object-fit: contain; border-radius: 12px; box-shadow: 0 0 60px rgba(0,0,0,0.6); }
+.modal-zoom-stage {
+  position: relative;
+  width: 94vw;
+  height: 90vh;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.modal-zoom-stage.dragging { cursor: grabbing; }
+.modal-img {
+  position: absolute;
+  top: 0; left: 0;
+  transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-drag: none;
+  border-radius: 12px;
+  box-shadow: 0 0 60px rgba(0,0,0,0.6);
+}
 .modal-close {
   position: absolute; top: 1em; right: 1.2em; background: rgba(255,255,255,0.15); color: #fff; border: none;
-  width: 48px; height: 48px; border-radius: 50%; font-size: 1.4rem;
+  width: 48px; height: 48px; border-radius: 50%; font-size: 1.4rem; z-index: 10;
 }
+.modal-zoom-controls {
+  position: absolute; bottom: 1.4em; left: 50%; transform: translateX(-50%);
+  display: flex; gap: 0.6em; z-index: 10;
+}
+.modal-zoom-controls .zoom-btn { width: 48px; height: 48px; font-size: 1.4rem; }
 
 /* ---------------- Player ---------------- */
 .player-header {
@@ -321,13 +343,32 @@ textarea { resize: vertical; min-height: 4.5em; }
 .guess-row { display:flex; flex-wrap: wrap; justify-content: flex-end; gap: 1em; margin-top: 1.2em; }
 
 .reveal-panel {
-  margin-top: 1.2em; background: rgba(255,255,255,0.1); border-radius: var(--radius); padding: 1.2em 1.4em;
+  margin: 1.4em 1.4em 2em; background: rgba(255,255,255,0.1); border-radius: var(--radius); padding: 1.2em 1.4em;
 }
-.reveal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 1em; margin: 0.8em 0; }
-.stat-box { background: rgba(0,0,0,0.25); border-radius: 14px; padding: 0.8em 1em; text-align: center; }
-.stat-box .n { font-size: 1.7rem; font-weight: 800; display: block; }
+.reveal-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 1em;
+  margin: 0.8em 0;
+}
+.stat-box { background: rgba(0,0,0,0.25); border-radius: 14px; padding: 0.8em 1em; text-align: center; min-width: 0; }
+.stat-box .n {
+  font-size: clamp(1rem, 0.74rem + 0.85vw, 1.35rem);
+  font-weight: 800;
+  display: block;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
 .stat-box .l { font-size: 0.82rem; color: var(--muted); }
-.caption-box { font-size: 1.15rem; font-style: italic; background: rgba(0,0,0,0.2); border-radius: 12px; padding: 0.9em 1.1em; margin-top: 0.8em; }
+.caption-box { font-size: 1.15rem; font-style: italic; background: rgba(0,0,0,0.2); border-radius: 12px; padding: 0.9em 1.1em; margin: 0.9em 0 1.1em; }
+
+.round-total-box {
+  display: flex; align-items: baseline; justify-content: center; gap: 0.6em; flex-wrap: wrap;
+  background: rgba(255,176,32,0.18); border: 2px solid var(--gold); border-radius: 16px;
+  padding: 0.7em 1.2em; margin: 0.4em 0 0.2em;
+}
+.round-total-box .rt-label { font-size: 1rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.round-total-box .rt-value { font-size: clamp(1.4rem, 1rem + 1.4vw, 2.1rem); font-weight: 900; color: #fff; }
 
 .welcome-card { max-width: 680px; width: 100%; text-align: center; padding: 2.4em 2em; }
 .welcome-card .title { font-size: 2.6rem; font-weight: 900; margin-bottom: 0.2em; }

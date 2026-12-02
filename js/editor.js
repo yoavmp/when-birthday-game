@@ -45,8 +45,12 @@ const el = {
   exportBtn: $('#exportBtn'),
   previewBtn: $('#previewBtn'),
   imgModal: $('#imgModal'),
+  imgModalStage: $('#imgModalStage'),
   imgModalImg: $('#imgModalImg'),
   imgModalClose: $('#imgModalClose'),
+  imgZoomInBtn: $('#imgZoomInBtn'),
+  imgZoomOutBtn: $('#imgZoomOutBtn'),
+  imgZoomResetBtn: $('#imgZoomResetBtn'),
   loadingOverlay: $('#loadingOverlay'),
 };
 
@@ -71,12 +75,16 @@ function scheduleAutosave() {
 function showLoading(msg) { el.loadingOverlay.hidden = false; el.loadingOverlay.textContent = msg || 'Working...'; }
 function hideLoading() { el.loadingOverlay.hidden = true; }
 
-function openImageModal(dataUrl) {
-  el.imgModalImg.src = dataUrl;
-  el.imgModal.hidden = false;
-}
-el.imgModalClose.addEventListener('click', () => { el.imgModal.hidden = true; });
-el.imgModal.addEventListener('click', (e) => { if (e.target === el.imgModal) el.imgModal.hidden = true; });
+const photoViewer = new ImageZoomViewer({
+  modal: el.imgModal,
+  stage: el.imgModalStage,
+  img: el.imgModalImg,
+  closeBtn: el.imgModalClose,
+  zoomInBtn: el.imgZoomInBtn,
+  zoomOutBtn: el.imgZoomOutBtn,
+  resetBtn: el.imgZoomResetBtn,
+});
+function openImageModal(dataUrl) { photoViewer.open(dataUrl); }
 
 // ---------------- Settings form ----------------
 

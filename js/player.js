@@ -93,8 +93,12 @@ const el = {
   backToWelcomeBtn: $('#backToWelcomeBtn'),
 
   imgModal: $('#imgModal'),
+  imgModalStage: $('#imgModalStage'),
   imgModalImg: $('#imgModalImg'),
   imgModalClose: $('#imgModalClose'),
+  imgZoomInBtn: $('#imgZoomInBtn'),
+  imgZoomOutBtn: $('#imgZoomOutBtn'),
+  imgZoomResetBtn: $('#imgZoomResetBtn'),
   loadingOverlay: $('#loadingOverlay'),
 };
 
@@ -108,10 +112,16 @@ MONTH_NAMES.forEach((name, i) => {
   el.monthSelect.appendChild(opt);
 });
 
-function openImageModal(dataUrl) { el.imgModalImg.src = dataUrl; el.imgModal.hidden = false; }
-el.imgModalClose.addEventListener('click', () => { el.imgModal.hidden = true; });
-el.imgModal.addEventListener('click', (e) => { if (e.target === el.imgModal) el.imgModal.hidden = true; });
-el.roundPhoto.addEventListener('click', () => { if (game) openImageModal(game.rounds[roundIndex].photo.dataUrl); });
+const photoViewer = new ImageZoomViewer({
+  modal: el.imgModal,
+  stage: el.imgModalStage,
+  img: el.imgModalImg,
+  closeBtn: el.imgModalClose,
+  zoomInBtn: el.imgZoomInBtn,
+  zoomOutBtn: el.imgZoomOutBtn,
+  resetBtn: el.imgZoomResetBtn,
+});
+el.roundPhoto.addEventListener('click', () => { if (game) photoViewer.open(game.rounds[roundIndex].photo.dataUrl); });
 
 // ---------------- Loading a game ----------------
 
@@ -524,8 +534,11 @@ el.guessBtn.addEventListener('click', () => {
     el.statYear.textContent = actualDateLabel;
     el.statYearErrLabel.textContent = 'Date off by';
     const err = dateResult.monthError;
+    // Only append the years+months breakdown when it says something the
+    // plain month count doesn't already say (i.e. a year or more) --
+    // otherwise "4 months (4 mos)" is just the same number twice.
     el.statYearErr.textContent = (err + (err === 1 ? ' month' : ' months')) +
-      (err > 0 ? ` (${monthsAsYearsAndMonths(err)})` : '');
+      (err >= 12 ? ` (${monthsAsYearsAndMonths(err)})` : '');
   } else {
     guessDateLabel = String(guessYearValue);
     actualDateLabel = String(round.year);
