@@ -104,6 +104,14 @@ class WorldMapViewer {
     this.map.setView([20, 10], 2);
   }
 
+  /** Repositions/zooms the viewport only -- never touches the guess marker,
+   *  the actual-answer marker, or the line between them. Used by the
+   *  Israel/Tel Aviv quick-nav shortcuts; normal manual zoom/pan remains
+   *  fully available afterward since this is just Leaflet's own setView. */
+  setView(lat, lng, zoom) {
+    this.map.setView([lat, lng], zoom);
+  }
+
   invalidateSize() {
     this.map.invalidateSize();
   }

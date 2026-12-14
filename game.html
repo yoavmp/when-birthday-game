@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Play -- When? Birthday Edition</title>
 <link rel="stylesheet" href="js/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css?v=20261202e">
+<link rel="stylesheet" href="css/styles.css?v=20261214a">
 <style>
   .hidden { display: none !important; }
   .import-row { display:flex; flex-direction:column; gap:0.8em; align-items:center; margin-top:1em; }
@@ -38,7 +38,10 @@
   <div class="player-header hidden" id="playHeader">
     <div class="round-pill" id="roundPill">Round 1 of 1</div>
     <div class="score-pill" id="scorePill">Score: 0</div>
-    <button class="btn btn-outline btn-icon fullscreen-btn" id="fullscreenBtn" title="Toggle fullscreen">⛶</button>
+    <div class="header-actions">
+      <button class="btn btn-outline btn-sm" id="endGameBtn" type="button">🏁 End Game</button>
+      <button class="btn btn-outline btn-icon fullscreen-btn" id="fullscreenBtn" title="Toggle fullscreen">⛶</button>
+    </div>
   </div>
 
   <div class="container" id="welcomeScreen">
@@ -79,6 +82,10 @@
           <button class="btn btn-sm" id="modeWorldBtn">🌍 World Map</button>
           <button class="btn btn-sm btn-outline" id="modeCampusBtn">🏫 Campus Map</button>
         </div>
+        <div class="world-quicknav" id="worldQuickNav">
+          <button class="btn btn-sm btn-outline" id="navIsraelBtn" type="button">📍 Israel</button>
+          <button class="btn btn-sm btn-outline" id="navTelAvivBtn" type="button">📍 Tel Aviv</button>
+        </div>
         <div class="map-panel" id="mapPanel"></div>
         <div class="map-legend">
           <span><span class="dot dot-guess"></span>Your guess</span>
@@ -108,6 +115,7 @@
         </div>
 
         <div class="guess-row">
+          <button class="btn btn-outline btn-big" id="skipBtn" type="button">Skip →</button>
           <button class="btn btn-gold btn-big" id="guessBtn" disabled>Guess!</button>
         </div>
       </div>
@@ -140,8 +148,10 @@
     <div class="final-screen">
       <h1>🎉 Game Over! 🎉</h1>
       <div class="final-score" id="finalScoreVal">0</div>
-      <p>total points out of <span id="finalMaxVal">0</span></p>
-      <div class="recap-table-wrap">
+      <p id="finalScoreLine">total points out of <span id="finalMaxVal">0</span></p>
+      <p class="error-text hidden" id="finalNoAnswersNote">No rounds answered</p>
+      <p class="round-progress" id="finalRoundBreakdown"></p>
+      <div class="recap-table-wrap" id="recapTableWrap">
         <table class="recap-table">
           <thead><tr><th>#</th><th>Place</th><th id="recapDateHeader">Date (guess / actual)</th><th>Location score</th><th>Time score</th><th>Round total</th></tr></thead>
           <tbody id="recapBody"></tbody>
@@ -170,13 +180,13 @@
 <div class="loading-overlay" id="loadingOverlay" hidden>Loading game...</div>
 
 <script src="js/leaflet/leaflet.js"></script>
-<script src="js/utils.js?v=20261202e"></script>
-<script src="js/placeholders.js?v=20261202e"></script>
-<script src="js/storage.js?v=20261202e"></script>
-<script src="js/scoring.js?v=20261202e"></script>
-<script src="js/image-viewer.js?v=20261202e"></script>
-<script src="js/map-world.js?v=20261202e"></script>
-<script src="js/map-campus.js?v=20261202e"></script>
-<script src="js/player.js?v=20261202e"></script>
+<script src="js/utils.js?v=20261214a"></script>
+<script src="js/placeholders.js?v=20261214a"></script>
+<script src="js/storage.js?v=20261214a"></script>
+<script src="js/scoring.js?v=20261214a"></script>
+<script src="js/image-viewer.js?v=20261214a"></script>
+<script src="js/map-world.js?v=20261214a"></script>
+<script src="js/map-campus.js?v=20261214a"></script>
+<script src="js/player.js?v=20261214a"></script>
 </body>
 </html>

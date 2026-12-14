@@ -65,6 +65,15 @@ function defaultScoring(yearRange) {
     // stylized illustration, not a geographically accurate scan. Set to
     // null to keep campus distances unitless only.
     campusRealWorldDiagonalMeters: 1200,
+    // Campus rounds: any guess within this many real-world meters of the
+    // true spot scores a full 100 location points (GPS-click-level
+    // imprecision shouldn't cost points); beyond it, the score falls off
+    // linearly down to 0 at the zero-point distance implied by
+    // campusMaxErrorFraction * campusRealWorldDiagonalMeters (see
+    // scoreCampusDistanceWithTolerance in scoring.js). Only has an effect
+    // when campusRealWorldDiagonalMeters is set -- without a real-world
+    // scale there's no meters basis to apply it against.
+    campusFullScoreToleranceMeters: 25,
     // Year-only date mode (game.dateMode === 'year', used by older game
     // files -- see below): year error measured in years. Defaults to half
     // of the allowed year range (see defaultYearMaxErrorYears above).
@@ -240,6 +249,10 @@ function validateImportedGame(obj) {
   // organizer-triggered way to update an existing value instead.
   if (typeof obj.scoring.dateMaxErrorMonths !== 'number') obj.scoring.dateMaxErrorMonths = defaultDateMaxErrorMonths(obj.yearRange);
   if (typeof obj.scoring.yearMaxErrorYears !== 'number') obj.scoring.yearMaxErrorYears = defaultYearMaxErrorYears(obj.yearRange);
+  // Older exported files predate the campus full-score tolerance -- give
+  // them the same 25m default so existing imported games benefit from it
+  // immediately, without needing to be recreated or manually edited.
+  if (typeof obj.scoring.campusFullScoreToleranceMeters !== 'number') obj.scoring.campusFullScoreToleranceMeters = 25;
   // Older exported files predate month+year dates entirely (no dateMode
   // field at all) -- default THOSE to 'year' so they keep behaving exactly
   // as they always have (year-only, no month required) unless the

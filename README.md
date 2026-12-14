@@ -52,6 +52,17 @@ makes is fetching world-map tiles from OpenStreetMap.
 2. Click **Load Game File** and select an exported `.json` game.
 3. Click **Start Game** and play through the rounds as a group; use the
    fullscreen button for a projector/TV.
+4. Each round has a **Skip →** button (available even with nothing entered
+   yet) that moves straight to the next round -- or the final summary, on
+   the last round -- with no points awarded and no answer revealed. A
+   skipped round can't be revisited that game. **End Game** (top bar,
+   visible throughout play) asks for confirmation, then jumps straight to
+   the final summary; the round on screen counts only if its guess was
+   already submitted. The final score and its denominator are based only
+   on rounds you actually answered -- skipped/unplayed rounds don't shrink
+   or pad either number, and the summary also reports how many rounds were
+   answered, skipped, and unplayed. If nothing was answered, it says so
+   instead of showing a score.
 
 ### A note on "online"
 This app has no server-side game state -- editing a game in the Organizer
@@ -63,10 +74,13 @@ share the new file (or re-import it yourself before starting).
 ## Scoring (brief)
 
 - Up to 100 location points (world: great-circle distance; campus: %
-  of the uploaded map's diagonal) + up to 100 date points, 200 per round.
-  The reveal screen and the final recap table both show these two
-  component scores separately (**Location score: X / 100**, **Time
-  score: Y / 100**) alongside the combined **Round total**.
+  of the uploaded map's diagonal) + up to 100 date points, 200 per
+  *answered* round. The reveal screen and the final recap table both show
+  these two component scores separately (**Location score: X / 100**,
+  **Time score: Y / 100**) alongside the combined **Round total**. The
+  final screen's total is out of `(answered rounds) x 200` -- a skipped or
+  never-reached round never shrinks that denominator or counts toward the
+  numerator.
 - Every round starts on the World Map and offers a neutral toggle to
   switch to the Campus Map (and back) at any time before guessing --
   nothing before you guess hints at which map actually holds the correct
@@ -78,6 +92,20 @@ share the new file (or re-import it yourself before starting).
   the real-world point involved to TAU?" The Location score is still shown
   out of 100 (e.g. "90 / 100"), with a note revealed after guessing that
   explains the lowered 90-point ceiling (max round total 190 that way).
+  While the World Map is selected, two small **Israel** / **Tel Aviv**
+  shortcut buttons reposition the viewport to that area (they never place,
+  move, or remove a pin) -- manual zoom/pan stays available either way, and
+  they're shown on every round regardless of that round's correct answer,
+  same as the map-type toggle itself.
+- Campus guesses within a configurable **full-score tolerance** (default
+  25 real-world meters) score a full 100, instead of the plain linear
+  fall-off docking a couple of points for essentially-exact,
+  GPS-click-level clicks; beyond the tolerance, score falls off linearly
+  down to 0 at the existing "error for 0 points" distance, same as before.
+  Only applies when both the round's correct answer and the player's
+  guess are on the Campus Map, and only once the campus map's real-world
+  diagonal (below) is set -- see "Campus map calibration" in the local
+  project README for the full formula.
 - Date score: `round(100 * max(0, 1 - monthError / maxErrorMonths))`,
   `monthError` = the absolute difference in calendar months. The default
   `maxErrorMonths` (and its year-only-mode equivalent) is **half of the

@@ -24,6 +24,8 @@ const el = {
   campusMaxErrorFraction: $('#campusMaxErrorFraction'),
   campusMaxErrorFractionVal: $('#campusMaxErrorFractionVal'),
   campusRealDiag: $('#campusRealDiag'),
+  campusFullScoreTolerance: $('#campusFullScoreTolerance'),
+  campusToleranceHint: $('#campusToleranceHint'),
   yearScoringField: $('#yearScoringField'),
   yearMaxErrorYears: $('#yearMaxErrorYears'),
   yearMaxErrorYearsVal: $('#yearMaxErrorYearsVal'),
@@ -109,6 +111,8 @@ function renderSettingsForm() {
   el.campusMaxErrorFraction.value = Math.round(game.scoring.campusMaxErrorFraction * 100);
   el.campusMaxErrorFractionVal.textContent = Math.round(game.scoring.campusMaxErrorFraction * 100) + '%';
   el.campusRealDiag.value = game.scoring.campusRealWorldDiagonalMeters || '';
+  el.campusFullScoreTolerance.value = game.scoring.campusFullScoreToleranceMeters;
+  renderCampusToleranceValidation();
 
   // The date-error slider's max has to stretch to cover whatever the
   // current year range's full span is (so an organizer can still dial the
@@ -136,6 +140,29 @@ function renderScoringDefaultHint() {
   const defMonths = defaultDateMaxErrorMonths(game.yearRange);
   el.scoringDefaultHint.textContent =
     `Calculated default for ${game.yearRange.min}-${game.yearRange.max}: ${defYears} yrs (year-only mode) / ${defMonths} mo (month+year mode).`;
+}
+
+/** Warns (without silently changing the organizer's typed value) when the
+ *  full-score tolerance isn't smaller than the zero-point distance it falls
+ *  off toward -- that combination makes scoreCampusDistanceWithTolerance's
+ *  linear fall-off meaningless (see scoring.js). Only meaningful at all
+ *  once a real-world diagonal is set, since the tolerance is in meters. */
+function renderCampusToleranceValidation() {
+  const diag = game.scoring.campusRealWorldDiagonalMeters;
+  const tolerance = game.scoring.campusFullScoreToleranceMeters;
+  if (!diag || diag <= 0) {
+    el.campusToleranceHint.textContent = 'Only takes effect once the campus map diagonal (above) is set -- without it, campus scoring falls back to the plain % of map diagonal. Default: 25m.';
+    el.campusToleranceHint.className = 'hint';
+    return;
+  }
+  const maxErrorMeters = game.scoring.campusMaxErrorFraction * diag;
+  if (!(tolerance < maxErrorMeters)) {
+    el.campusToleranceHint.textContent = `⚠ This must be smaller than the current zero-point distance (${Math.round(maxErrorMeters)}m, from the % of map diagonal setting above and the ${diag}m diagonal) -- otherwise every campus guess would score 100. Lower it, or raise "error for 0 points" above.`;
+    el.campusToleranceHint.className = 'hint error-text';
+    return;
+  }
+  el.campusToleranceHint.textContent = `A campus guess within ${tolerance}m of the true spot scores a full 100 location points; beyond it, score falls off linearly down to 0 at ${Math.round(maxErrorMeters)}m. Default: 25m.`;
+  el.campusToleranceHint.className = 'hint';
 }
 
 el.gameTitle.addEventListener('input', () => { game.title = el.gameTitle.value; markDirty(); });
@@ -184,11 +211,19 @@ el.campusMaxErrorFraction.addEventListener('input', () => {
   game.scoring.campusMaxErrorFraction = pct / 100;
   el.campusMaxErrorFractionVal.textContent = pct + '%';
   markDirty();
+  renderCampusToleranceValidation();
 });
 el.campusRealDiag.addEventListener('change', () => {
   const v = parseFloat(el.campusRealDiag.value);
   game.scoring.campusRealWorldDiagonalMeters = Number.isFinite(v) && v > 0 ? v : null;
   markDirty();
+  renderCampusToleranceValidation();
+});
+el.campusFullScoreTolerance.addEventListener('input', () => {
+  const v = parseFloat(el.campusFullScoreTolerance.value);
+  game.scoring.campusFullScoreToleranceMeters = Number.isFinite(v) && v >= 0 ? v : 0;
+  markDirty();
+  renderCampusToleranceValidation();
 });
 el.yearMaxErrorYears.addEventListener('input', () => {
   game.scoring.yearMaxErrorYears = parseInt(el.yearMaxErrorYears.value, 10);

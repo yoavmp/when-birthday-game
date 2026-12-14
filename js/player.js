@@ -29,6 +29,13 @@ let answerMode = 'world';
 let campusModeGuess = null;
 let worldModeGuess = null;
 
+// Original (0-based) indices of rounds the player explicitly skipped this
+// game, kept separate from `recap` (which only ever holds rounds with a
+// submitted guess) so the final screen can report answered/skipped/
+// unplayed counts independently and compute the score denominator from
+// answered rounds only. Reset on every new game and every Replay.
+let skippedIndices = [];
+
 const $ = (sel) => document.querySelector(sel);
 const el = {
   playHeader: $('#playHeader'),
@@ -50,9 +57,13 @@ const el = {
 
   roundScreen: $('#roundScreen'),
   roundPhoto: $('#roundPhoto'),
+  endGameBtn: $('#endGameBtn'),
   answerModeToggle: $('#answerModeToggle'),
   modeCampusBtn: $('#modeCampusBtn'),
   modeWorldBtn: $('#modeWorldBtn'),
+  worldQuickNav: $('#worldQuickNav'),
+  navIsraelBtn: $('#navIsraelBtn'),
+  navTelAvivBtn: $('#navTelAvivBtn'),
   revealMapTypeNote: $('#revealMapTypeNote'),
   revealPenaltyNote: $('#revealPenaltyNote'),
   mapPanel: $('#mapPanel'),
@@ -67,6 +78,7 @@ const el = {
   monthSlider: $('#monthSlider'),
   monthYearError: $('#monthYearError'),
   guessBtn: $('#guessBtn'),
+  skipBtn: $('#skipBtn'),
   revealPanel: $('#revealPanel'),
   revealPlaceName: $('#revealPlaceName'),
   statGuessDateBox: $('#statGuessDateBox'),
@@ -85,7 +97,11 @@ const el = {
 
   finalScreen: $('#finalScreen'),
   finalScoreVal: $('#finalScoreVal'),
+  finalScoreLine: $('#finalScoreLine'),
   finalMaxVal: $('#finalMaxVal'),
+  finalNoAnswersNote: $('#finalNoAnswersNote'),
+  finalRoundBreakdown: $('#finalRoundBreakdown'),
+  recapTableWrap: $('#recapTableWrap'),
   recapBody: $('#recapBody'),
   replayBtn: $('#replayBtn'),
   backToWelcomeBtn: $('#backToWelcomeBtn'),
@@ -200,6 +216,7 @@ el.startGameBtn.addEventListener('click', () => {
   roundIndex = 0;
   totalScore = 0;
   recap = [];
+  skippedIndices = [];
   el.welcomeScreen.classList.add('hidden');
   el.playHeader.classList.remove('hidden');
   el.roundScreen.classList.remove('hidden');
@@ -254,6 +271,9 @@ function updateAnswerModeToggleUI() {
   el.modeWorldBtn.classList.toggle('btn-outline', answerMode !== 'world');
   el.modeCampusBtn.disabled = roundLocked;
   el.modeWorldBtn.disabled = roundLocked;
+  // Quick-nav shortcuts only make sense on the World Map, and only change
+  // the viewport (never a guess pin) -- see navIsraelBtn/navTelAvivBtn.
+  el.worldQuickNav.classList.toggle('hidden', answerMode !== 'world');
 }
 
 function switchAnswerMode(mode) {
@@ -266,6 +286,16 @@ function switchAnswerMode(mode) {
 
 el.modeCampusBtn.addEventListener('click', () => switchAnswerMode('campus'));
 el.modeWorldBtn.addEventListener('click', () => switchAnswerMode('world'));
+
+// Quick-nav viewport shortcuts: these only ever call Leaflet's setView --
+// they never touch a guess marker, the actual-answer marker, or the date
+// controls, and manual zoom/pan stays fully available afterward.
+el.navIsraelBtn.addEventListener('click', () => {
+  if (mapViewer && mapViewer.setView) mapViewer.setView(31.5, 35.0, 8);
+});
+el.navTelAvivBtn.addEventListener('click', () => {
+  if (mapViewer && mapViewer.setView) mapViewer.setView(32.08, 34.82, 12);
+});
 
 function loadRound(i) {
   const round = game.rounds[i];
@@ -285,6 +315,11 @@ function loadRound(i) {
   el.revealMapTypeNote.textContent = '';
   el.revealPenaltyNote.classList.add('hidden');
   el.revealPenaltyNote.textContent = '';
+  // Skip is available for the whole guessing phase and hides once a guess
+  // is actually submitted (see the guessBtn handler) -- show it fresh here
+  // for every newly loaded round.
+  el.skipBtn.classList.remove('hidden');
+  el.skipBtn.disabled = false;
 
   el.roundPill.textContent = `Round ${i + 1} of ${game.rounds.length}`;
   el.scorePill.textContent = `Score: ${totalScore}`;
@@ -485,6 +520,7 @@ el.guessBtn.addEventListener('click', () => {
   el.monthYearNumber.disabled = true;
   el.monthSlider.disabled = true;
   el.guessBtn.disabled = true;
+  el.skipBtn.classList.add('hidden'); // Skip is only for the pre-guess phase
   updateAnswerModeToggleUI(); // also disables the mode buttons now that roundLocked is true
 
   const monthMode = isMonthMode();
@@ -515,7 +551,8 @@ el.guessBtn.addEventListener('click', () => {
       currentGuessAnswer, round.answer,
       game.campusMap.width, game.campusMap.height,
       game.scoring.campusMaxErrorFraction,
-      game.scoring.campusRealWorldDiagonalMeters
+      game.scoring.campusRealWorldDiagonalMeters,
+      game.scoring.campusFullScoreToleranceMeters
     );
   } else if (round.mapType === 'campus' && usedMode === 'world') {
     // Correct answer is on the campus map, but the player submitted a
@@ -633,13 +670,30 @@ el.guessBtn.addEventListener('click', () => {
   });
 });
 
-el.nextRoundBtn.addEventListener('click', () => {
+// Move past the current round (because it was answered or skipped) to the
+// next one, or to the final screen if that was the last round.
+function advanceToNextRoundOrFinish() {
   if (roundIndex + 1 < game.rounds.length) {
     roundIndex++;
     loadRound(roundIndex);
   } else {
     showFinalScreen();
   }
+}
+
+el.nextRoundBtn.addEventListener('click', advanceToNextRoundOrFinish);
+
+el.skipBtn.addEventListener('click', () => {
+  if (roundLocked) return; // Skip is hidden once locked, but guard anyway
+  skippedIndices.push(roundIndex);
+  advanceToNextRoundOrFinish();
+});
+
+el.endGameBtn.addEventListener('click', () => {
+  if (!game) return;
+  const ok = confirm('End the game now and show the final results? This can\'t be undone -- any round still in progress (no guess submitted yet) will count as unplayed.');
+  if (!ok) return;
+  showFinalScreen();
 });
 
 function showFinalScreen() {
@@ -647,8 +701,34 @@ function showFinalScreen() {
   el.playHeader.classList.add('hidden');
   el.roundScreen.classList.add('hidden');
   el.finalScreen.classList.remove('hidden');
-  el.finalScoreVal.textContent = totalScore;
-  el.finalMaxVal.textContent = game.rounds.length * 200;
+
+  // Skipped and never-reached ("unplayed") rounds must not affect the
+  // score or its denominator -- only rounds with a submitted guess (i.e.
+  // present in `recap`; see the guessBtn handler) count. `recap` entries
+  // are pushed in play order, which is always ascending by original round
+  // index, so no re-sort is needed to keep recap rows in that order.
+  const totalRounds = game.rounds.length;
+  const answeredCount = recap.length;
+  const skippedCount = skippedIndices.length;
+  const unplayedCount = Math.max(0, totalRounds - answeredCount - skippedCount);
+
+  if (answeredCount === 0) {
+    el.finalScoreVal.textContent = '0';
+    el.finalScoreLine.classList.add('hidden');
+    el.finalNoAnswersNote.classList.remove('hidden');
+    el.recapTableWrap.classList.add('hidden');
+  } else {
+    el.finalScoreVal.textContent = totalScore;
+    el.finalMaxVal.textContent = answeredCount * 200;
+    el.finalScoreLine.classList.remove('hidden');
+    el.finalNoAnswersNote.classList.add('hidden');
+    el.recapTableWrap.classList.remove('hidden');
+  }
+
+  el.finalRoundBreakdown.textContent =
+    `${answeredCount} answered, ${skippedCount} skipped, ${unplayedCount} unplayed ` +
+    `(of ${totalRounds} round${totalRounds === 1 ? '' : 's'})`;
+
   el.recapBody.innerHTML = recap.map((r) => `
     <tr>
       <td>${r.idx + 1}</td>
@@ -667,6 +747,7 @@ el.replayBtn.addEventListener('click', () => {
   roundIndex = 0;
   totalScore = 0;
   recap = [];
+  skippedIndices = [];
   loadRound(0);
 });
 

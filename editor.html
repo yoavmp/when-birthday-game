@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Organizer Editor -- When? Birthday Edition</title>
 <link rel="stylesheet" href="js/leaflet/leaflet.css">
-<link rel="stylesheet" href="css/styles.css?v=20261202e">
+<link rel="stylesheet" href="css/styles.css?v=20261214a">
 <style>
   .hidden { display: none !important; }
   .editor-grid { display: grid; grid-template-columns: 380px 1fr; gap: 1.4em; align-items: start; }
@@ -106,6 +106,11 @@
             <input type="number" id="campusRealDiag" min="0" placeholder="Leave blank to keep campus distance unitless">
             <div class="hint">If set, campus results also show an estimated real-world distance. The default (1200m) is an approximate estimate for the bundled TAU map, not a survey measurement -- leave blank (or clear it) if your replacement map image isn't geographically accurate at all.</div>
           </div>
+          <div class="field">
+            <label for="campusFullScoreTolerance">Campus full-score tolerance (meters)</label>
+            <input type="number" id="campusFullScoreTolerance" min="0" step="1">
+            <div class="hint" id="campusToleranceHint">A campus guess within this many real-world meters of the true spot scores a full 100 location points (so GPS-click-level imprecision isn't penalized); beyond it, the score falls off linearly down to 0 at the "error for 0 points" distance above. Only takes effect when the campus map diagonal (above) is set. Default: 25m.</div>
+          </div>
           <div class="field" id="yearScoringField">
             <label>Year error for 0 points</label>
             <div class="range-row">
@@ -169,14 +174,14 @@
 <div class="loading-overlay" id="loadingOverlay" hidden>Working...</div>
 
 <script src="js/leaflet/leaflet.js"></script>
-<script src="js/utils.js?v=20261202e"></script>
-<script src="js/placeholders.js?v=20261202e"></script>
-<script src="js/storage.js?v=20261202e"></script>
-<script src="js/scoring.js?v=20261202e"></script>
-<script src="js/image-viewer.js?v=20261202e"></script>
-<script src="js/map-world.js?v=20261202e"></script>
-<script src="js/map-campus.js?v=20261202e"></script>
-<script src="js/autosave.js?v=20261202e"></script>
-<script src="js/editor.js?v=20261202e"></script>
+<script src="js/utils.js?v=20261214a"></script>
+<script src="js/placeholders.js?v=20261214a"></script>
+<script src="js/storage.js?v=20261214a"></script>
+<script src="js/scoring.js?v=20261214a"></script>
+<script src="js/image-viewer.js?v=20261214a"></script>
+<script src="js/map-world.js?v=20261214a"></script>
+<script src="js/map-campus.js?v=20261214a"></script>
+<script src="js/autosave.js?v=20261214a"></script>
+<script src="js/editor.js?v=20261214a"></script>
 </body>
 </html>

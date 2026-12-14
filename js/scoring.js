@@ -39,21 +39,56 @@ function scoreWorldRound(guessLatLng, actualLatLng, maxErrorKm) {
  * of the viewer's current zoom/pan/window size. errorFraction is the guess
  * distance divided by the full image diagonal (so 1.0 = guess is a full
  * diagonal away from the true point).
+ *
+ * When the game has a real-world diagonal set (so distance can be expressed
+ * in meters) and a full-score tolerance, scoring uses
+ * scoreCampusDistanceWithTolerance below instead of the plain linear
+ * fall-off, so a near-exact guess isn't docked points for GPS-click-level
+ * imprecision. Without a real-world diagonal there's no meters basis to
+ * apply a meters tolerance against, so this falls back to the plain
+ * fraction-based linear score, unchanged from before this feature existed.
  */
-function scoreCampusRound(guessFrac, actualFrac, mapWidthPx, mapHeightPx, maxErrorFraction, realWorldDiagonal) {
+function scoreCampusRound(guessFrac, actualFrac, mapWidthPx, mapHeightPx, maxErrorFraction, realWorldDiagonal, fullScoreToleranceMeters) {
   const dx = (guessFrac.x - actualFrac.x) * mapWidthPx;
   const dy = (guessFrac.y - actualFrac.y) * mapHeightPx;
   const pixelDistance = Math.sqrt(dx * dx + dy * dy);
   const diagonalPx = Math.sqrt(mapWidthPx * mapWidthPx + mapHeightPx * mapHeightPx);
   const errorFraction = diagonalPx > 0 ? pixelDistance / diagonalPx : 0;
-  const result = {
-    errorFraction,
-    locationScore: linearScore(errorFraction, maxErrorFraction),
-  };
-  if (realWorldDiagonal && realWorldDiagonal > 0) {
+  const hasRealWorldScale = !!(realWorldDiagonal && realWorldDiagonal > 0);
+
+  let locationScore;
+  if (hasRealWorldScale && fullScoreToleranceMeters > 0) {
+    const distanceMeters = errorFraction * realWorldDiagonal;
+    const maxErrorMeters = maxErrorFraction * realWorldDiagonal;
+    locationScore = scoreCampusDistanceWithTolerance(distanceMeters, maxErrorMeters, fullScoreToleranceMeters);
+  } else {
+    locationScore = linearScore(errorFraction, maxErrorFraction);
+  }
+
+  const result = { errorFraction, locationScore };
+  if (hasRealWorldScale) {
     result.realWorldDistance = errorFraction * realWorldDiagonal;
   }
   return result;
+}
+
+/**
+ * 100 points for any error up to and including toleranceMeters (so a
+ * sub-GPS-precision click, e.g. 3.8m, doesn't cost the player points), then
+ * a linear fall-off from 100 at toleranceMeters down to 0 at maxErrorMeters
+ * -- the same zero-point distance campus scoring already used before this
+ * tolerance existed. Defensively degrades to a hard 100/0 step if
+ * maxErrorMeters isn't strictly greater than toleranceMeters (an invalid
+ * configuration the Organizer Editor validates against) rather than
+ * dividing by a non-positive number.
+ */
+function scoreCampusDistanceWithTolerance(distanceMeters, maxErrorMeters, toleranceMeters) {
+  if (distanceMeters <= toleranceMeters) return 100;
+  if (!(maxErrorMeters > toleranceMeters)) return 0;
+  return Math.round(Math.max(0, 100 *
+    (maxErrorMeters - distanceMeters) /
+    (maxErrorMeters - toleranceMeters)
+  ));
 }
 
 function scoreYear(guessYear, actualYear, maxErrorYears) {
